@@ -1,0 +1,21 @@
+{
+  // Everything in src/ and test/ is TypeScript and checked in strict mode (see TESTING.md,
+  // "TypeScript"). Vite builds; tsc only checks (noEmit). The tool configs at the root
+  // (vite, vitest, eslint) stay JavaScript and outside this check.
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "jsx": "react-jsx",
+    "types": ["vite/client", "@testing-library/jest-dom/vitest"],
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  "include": ["src", "test"]
+}

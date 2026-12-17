@@ -1,0 +1,88 @@
+# EBR Giveaways System
+
+Tracks EBR's promo giveaways (caps, bags, umbrellas, tumblers…): what is in stock and in which box,
+what came in, and who received what. It replaces the `EBR_Inventory_Giveaways.xlsm` workbook.
+
+Same stack as the inventory system: React + Vite + TypeScript (`frontend/`), Express + TypeScript +
+MongoDB (`backend/`), one Docker container on Render. Its user accounts are separate from the
+inventory system's.
+
+## How it works
+
+- **Items** have an item ID (GA-00001), a name, a type and a box / plastic number.
+- **Stock** is a ledger: *received* (IN), *released* (OUT) and *counts* (a physical count sets the
+  balance). Balances are always recalculated from the whole ledger, so a back-dated or rolled-back
+  entry never leaves a wrong balance (the workbook's main problem).
+- **Releases need the manager's approval.** An encoder files a request (who gets it, DR/OR no.,
+  requested by, reason). It holds the stock, so the same pieces can't be promised twice. The
+  manager approves (the stock goes out), rejects (with a reason), or releases directly. A wrong
+  release can be voided, which puts the stock back.
+- Nothing can take an item below 0 on any day, or promise more than is on hand.
+- **Reports** (on screen or Excel): summary as of a day, stock movement for a period (a daily
+  report is one day), and giveaways released.
+- **Activity log** (manager): who did what, kept for a year.
+
+Roles: **Manager (admin)** does everything. **Encoder** adds items, receives and counts stock, and
+files release requests.
+
+## Run it locally
+
+Needs Node 22 and a MongoDB **replica set** (saves use transactions): MongoDB Atlas, or a local
+`mongod --replSet rs0` after `rs.initiate()`.
+
+```bash
+cd backend
+cp .env.example .env        # set MONGO_URI, JWT_SECRET, SEED_ADMIN_* (local dev uses ebr_giveaways_staging)
+npm install
+npm run seed:admin          # the first manager account
+npm run dev                 # API on http://localhost:5000/api
+
+cd ../frontend
+npm install
+npm run dev                 # app on http://localhost:5173 (proxies /api to the backend)
+```
+
+Turn on the pre-push checks once per clone: `git config core.hooksPath .githooks`
+
+## Tests
+
+```bash
+cd backend && npm test      # unit + API tests on a throwaway in-memory MongoDB (never a real database)
+cd frontend && npm test     # components, in a simulated browser
+```
+
+CI runs both, plus type checks, lint and the production build, on every PR to `staging` and `main`.
+
+## Bring over the old workbook
+
+`backend/scripts/import-workbook.ts` reads the workbook's Inventory sheet and saves its items,
+every IN as stock received, and every OUT as an approved release (one per recipient per day). It
+only runs into an **empty** database, saves everything in one transaction, and refuses to save
+unless every item's balance equals the workbook's last ENDING BALANCE.
+
+```bash
+cd backend
+npm run import:workbook -- /path/to/EBR_Inventory_Giveaways.xlsm --as <manager username>           # dry run: report only
+npm run import:workbook -- /path/to/EBR_Inventory_Giveaways.xlsm --as <manager username> --apply   # save
+```
+
+Always run it against staging first. Workbooks are git-ignored: they hold real names.
+
+## Deploy (Render)
+
+One Web Service from the repo's `Dockerfile`. Environment variables:
+
+| Variable | Value |
+| --- | --- |
+| `MONGO_URI` | the Atlas connection string (a database user for this app only) |
+| `MONGO_DB_NAME` | `ebr_giveaways` |
+| `JWT_SECRET` | a long random string (see `.env.example`) |
+| `CLIENT_ORIGIN` | the site's URL, e.g. `https://ebr-giveaways.onrender.com` |
+| `TRUST_PROXY` | leave empty (production trusts Render's one proxy) |
+
+Then run `npm run seed:admin` once against the production database for the manager's account.
+
+## Branches
+
+`feature/*` → PR into `staging` → PR from `staging` into `main` (enforced by CI). Merge staging into
+main with a merge commit, never a squash.

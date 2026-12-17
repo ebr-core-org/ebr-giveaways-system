@@ -1,0 +1,452 @@
+/* Holds the collapsed width in the layout; the panel expands over the page without moving it. */
+.sidebar {
+  position: relative;
+  z-index: 15;
+  flex-shrink: 0;
+  width: var(--sidebar-width-collapsed);
+}
+
+.sidebar-panel {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: var(--sidebar-width-collapsed);
+  padding: var(--space-4) var(--space-2);
+  overflow: hidden;
+  background: var(--color-surface);
+  border-right: 1px solid var(--color-border);
+  transition: width 0.2s ease, box-shadow 0.2s ease;
+}
+
+.sidebar-panel:hover,
+.sidebar-panel:focus-within,
+.sidebar-panel.is-pinned {
+  width: var(--sidebar-width-expanded);
+  box-shadow: var(--shadow-md);
+}
+
+/* Branch row: a letter badge in the icon column, the name beside it when expanded. */
+.sidebar-branch {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  padding: 0 0 var(--space-3) var(--space-2);
+  margin-bottom: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.sidebar-branch-mark {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  font-weight: var(--weight-bold);
+  color: var(--color-primary);
+  background: transparent;
+  border: 2px solid var(--color-border-strong);
+}
+
+.sidebar-branch-control {
+  flex: 1;
+  min-width: 0;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.sidebar-panel:hover .sidebar-branch-control,
+.sidebar-panel:focus-within .sidebar-branch-control,
+.sidebar-panel.is-pinned .sidebar-branch-control {
+  opacity: 1;
+}
+
+/* The cost center's name; for admins it sits in the button that opens the cost center card. */
+.sidebar-branch-name {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  padding-left: var(--space-2);
+  overflow: hidden;
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Expanded: the name takes the full width, lined up with the links. */
+.sidebar-panel:hover .sidebar-branch,
+.sidebar-panel:focus-within .sidebar-branch,
+.sidebar-panel.is-pinned .sidebar-branch {
+  padding-left: 0;
+}
+
+.sidebar-panel:hover .sidebar-branch-mark,
+.sidebar-panel:focus-within .sidebar-branch-mark,
+.sidebar-panel.is-pinned .sidebar-branch-mark {
+  display: none;
+}
+
+/* Admins: the whole branch row is a button. */
+.sidebar-branch-trigger {
+  width: 100%;
+  font: inherit;
+  color: var(--color-text);
+  text-align: left;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.sidebar-branch-trigger .sidebar-branch-name {
+  flex: 1;
+}
+
+.sidebar-branch-trigger:hover .sidebar-branch-name,
+.sidebar-branch-trigger[aria-expanded='true'] .sidebar-branch-name {
+  background: var(--color-bg);
+}
+
+.sidebar-branch-trigger:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.sidebar-branch-chevron {
+  display: none;
+  flex-shrink: 0;
+  margin-right: var(--space-2);
+  transition: transform 0.15s;
+}
+
+.sidebar-panel:hover .sidebar-branch-chevron,
+.sidebar-panel:focus-within .sidebar-branch-chevron,
+.sidebar-panel.is-pinned .sidebar-branch-chevron {
+  display: block;
+}
+
+/* Points at the card while it's open. */
+.sidebar-branch-trigger[aria-expanded='true'] .sidebar-branch-chevron {
+  transform: translateX(2px);
+}
+
+/* The cost center card: pops up beside the expanded sidebar, level with the branch row.
+   Outside .sidebar-panel because the panel clips its overflow. */
+.cost-center-card {
+  position: absolute;
+  top: var(--space-2);
+  left: calc(var(--sidebar-width-expanded) + var(--space-2));
+  width: 260px;
+  padding: var(--space-2);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  animation: cost-center-card-in 0.15s ease-out;
+}
+
+@keyframes cost-center-card-in {
+  from {
+    opacity: 0;
+    transform: translateX(-4px);
+  }
+}
+
+.cost-center-card-header {
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  margin-bottom: var(--space-1);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.cost-center-card-title {
+  font-weight: var(--weight-semibold);
+}
+
+.cost-center-card-hint {
+  margin-top: 2px;
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.cost-center-option {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  width: 100%;
+  height: 44px;
+  padding: 0 var(--space-3);
+  font: inherit;
+  font-weight: var(--weight-medium);
+  color: var(--color-text);
+  text-align: left;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+}
+
+.cost-center-option:hover {
+  background: var(--color-bg);
+}
+
+.cost-center-option[aria-checked='true'] {
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.cost-center-option:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.cost-center-option-mark {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  color: var(--color-primary);
+  border: 2px solid var(--color-border-strong);
+}
+
+.cost-center-option-label {
+  flex: 1;
+}
+
+.sidebar-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: 44px;
+  padding: 0 var(--space-3);
+  font-weight: var(--weight-medium);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  text-decoration: none;
+  border-left: 3px solid transparent;
+  transition: color 0.15s, background-color 0.15s, border-color 0.15s;
+}
+
+.sidebar-link:hover {
+  color: var(--color-text);
+  background: var(--color-bg);
+}
+
+.sidebar-link.active {
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+  border-left-color: var(--color-primary);
+}
+
+.sidebar-link:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+/* Masked so the icon takes the link's text colour, including the active blue. */
+.sidebar-icon {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  background: currentColor;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+.sidebar-icon-dashboard {
+  -webkit-mask-image: url('../../assets/icons/dashboard.svg');
+  mask-image: url('../../assets/icons/dashboard.svg');
+}
+
+.sidebar-icon-transactions {
+  -webkit-mask-image: url('../../assets/icons/transactions.svg');
+  mask-image: url('../../assets/icons/transactions.svg');
+}
+
+.sidebar-icon-bis {
+  -webkit-mask-image: url('../../assets/icons/search.svg');
+  mask-image: url('../../assets/icons/search.svg');
+}
+
+.sidebar-icon-reservations {
+  -webkit-mask-image: url('../../assets/icons/reservations.svg');
+  mask-image: url('../../assets/icons/reservations.svg');
+}
+
+.sidebar-icon-items {
+  -webkit-mask-image: url('../../assets/icons/items.svg');
+  mask-image: url('../../assets/icons/items.svg');
+}
+
+.sidebar-icon-reports {
+  -webkit-mask-image: url('../../assets/icons/report.svg');
+  mask-image: url('../../assets/icons/report.svg');
+}
+
+.sidebar-icon-reconcile {
+  -webkit-mask-image: url('../../assets/icons/check-circle.svg');
+  mask-image: url('../../assets/icons/check-circle.svg');
+}
+
+.sidebar-icon-activity {
+  -webkit-mask-image: url('../../assets/icons/activity.svg');
+  mask-image: url('../../assets/icons/activity.svg');
+}
+
+.sidebar-icon-users {
+  -webkit-mask-image: url('../../assets/icons/users.svg');
+  mask-image: url('../../assets/icons/users.svg');
+}
+
+.sidebar-label {
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.sidebar-panel:hover .sidebar-label,
+.sidebar-panel:focus-within .sidebar-label,
+.sidebar-panel.is-pinned .sidebar-label {
+  opacity: 1;
+}
+
+/* Pending count. Collapsed: a bubble on the icon's corner. Expanded: a pill at the end of the link. */
+.sidebar-badge {
+  position: absolute;
+  top: 6px;
+  left: 24px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  font-size: 11px;
+  font-weight: var(--weight-bold);
+  line-height: 18px;
+  color: var(--color-accent-text);
+  text-align: center;
+  background: var(--color-accent);
+  border-radius: var(--radius-full);
+}
+
+.sidebar-badge.is-overdue {
+  color: var(--color-on-primary);
+  background: var(--color-danger-fill);
+}
+
+.sidebar-panel:hover .sidebar-badge,
+.sidebar-panel:focus-within .sidebar-badge,
+.sidebar-panel.is-pinned .sidebar-badge {
+  position: static;
+  margin-left: auto;
+}
+
+/* Shown only while the phone drawer is open (see the query below). */
+.sidebar-backdrop {
+  display: none;
+}
+
+/*
+ * Phones and touch-only screens (no hover, so the expand-on-hover rail can't work there): the
+ * sidebar is a drawer that slides in from the left, below the app bar, opened from the app bar's
+ * menu button. It takes no room in the layout, always shows the expanded look, and is hidden
+ * (so it can't be tabbed into) while closed. Keep the query in step with .app-bar-menu.
+ */
+@media (max-width: 768px), (hover: none) and (pointer: coarse) {
+  .sidebar {
+    position: fixed;
+    top: var(--app-bar-height);
+    bottom: 0;
+    left: 0;
+    z-index: 40;
+    width: 0;
+  }
+
+  .sidebar-backdrop {
+    position: fixed;
+    inset: var(--app-bar-height) 0 0;
+    display: block;
+    background: var(--color-overlay);
+    animation: sidebar-backdrop-in 0.2s ease-out;
+  }
+
+  .sidebar-panel,
+  .sidebar-panel:hover,
+  .sidebar-panel:focus-within,
+  .sidebar-panel.is-pinned {
+    width: min(var(--sidebar-width-expanded), 85vw);
+    overflow-y: auto;
+    visibility: hidden;
+    box-shadow: var(--shadow-lg);
+    transform: translateX(-100%);
+    transition: transform 0.2s ease, visibility 0s linear 0.2s;
+  }
+
+  .sidebar.is-open .sidebar-panel {
+    visibility: visible;
+    transform: none;
+    transition: transform 0.2s ease;
+  }
+
+  /* The expanded look, all the time. */
+  .sidebar-label,
+  .sidebar-branch-control {
+    opacity: 1;
+  }
+
+  .sidebar-branch {
+    padding-left: 0;
+  }
+
+  .sidebar-branch-mark {
+    display: none;
+  }
+
+  .sidebar-branch-chevron {
+    display: block;
+  }
+
+  .sidebar-badge {
+    position: static;
+    margin-left: auto;
+  }
+
+  /* The cost center card opens inside the drawer, under the branch row. */
+  .cost-center-card {
+    top: 60px;
+    left: var(--space-2);
+    width: calc(min(var(--sidebar-width-expanded), 85vw) - 2 * var(--space-2));
+  }
+
+  .cost-center-card-hint {
+    overflow-wrap: anywhere;
+  }
+}
+
+@keyframes sidebar-backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-backdrop {
+    animation: none;
+  }
+
+  .sidebar.is-open .sidebar-panel,
+  .sidebar-panel,
+  .sidebar-label,
+  .sidebar-branch-control,
+  .sidebar-branch-chevron {
+    transition: none;
+  }
+
+  .cost-center-card {
+    animation: none;
+  }
+}

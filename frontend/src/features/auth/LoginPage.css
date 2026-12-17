@@ -1,0 +1,107 @@
+.login-page {
+  display: grid;
+  place-items: center;
+  min-height: 100%;
+  padding: clamp(var(--space-4), 5vw, var(--space-10));
+}
+
+.login-brand {
+  display: grid;
+  gap: var(--space-2);
+  text-align: center;
+}
+
+.login-brand-name {
+  font-size: clamp(var(--text-2xl), 4vw + 12px, 32px);
+  font-weight: var(--weight-bold);
+  line-height: 1.15;
+}
+
+.login-brand p:not(.login-brand-name) {
+  color: var(--color-text-muted);
+}
+
+.login-card {
+  position: relative;
+  display: grid;
+  width: 100%;
+  max-width: clamp(360px, 25vw + 100px, 520px);
+  gap: clamp(var(--space-6), 4vh, var(--space-8));
+  padding: clamp(var(--space-6), 5vw, var(--space-10)) clamp(var(--space-5), 6vw, 43px);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+}
+
+.login-logo {
+  justify-self: center;
+}
+
+.login-titles {
+  text-align: center;
+}
+
+.login-titles h1 {
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-semibold);
+}
+
+.login-titles p {
+  margin-top: var(--space-2);
+  color: var(--color-text-muted);
+}
+
+.login-form {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.login-alert {
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--color-danger);
+  background: var(--color-danger-soft);
+  border-radius: var(--radius-md);
+}
+
+.login-countdown {
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.login-help {
+  font-size: var(--text-sm);
+  color: var(--color-primary);
+  text-align: center;
+}
+
+/* Phones: drop the card chrome so the form uses the full width. */
+@media (max-width: 480px) {
+  .login-page {
+    align-items: start;
+    background: var(--color-surface);
+  }
+
+  .login-card {
+    padding: var(--space-6) 0;
+    background: none;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .login-logo .logo-lg {
+    height: 88px;
+  }
+}
+
+/* Short windows: tighten vertical spacing so the form fits without scrolling. */
+@media (max-height: 640px) {
+  .login-card {
+    gap: var(--space-5);
+  }
+
+  .login-logo .logo-lg {
+    height: 72px;
+  }
+}

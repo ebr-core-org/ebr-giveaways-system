@@ -1,0 +1,184 @@
+/*
+ * Design tokens, from Figma (EBR Inventory System → Screens).
+ * Component CSS must only use these variables.
+ * Figma name in brackets where ours differs.
+ *
+ * Themes: these :root values are the light theme. The dark theme overrides only the colour tokens,
+ * in the [data-theme="dark"] block below. ThemeProvider (and the inline script in index.html,
+ * before first paint) sets data-theme on <html>.
+ */
+:root {
+  color-scheme: light;
+
+  /* Brand: Goodyear PH theme (goodyear.com.ph) */
+  --color-primary: #013b81; /* Goodyear blue */
+  --color-primary-hover: #0b1d45; /* Goodyear dark navy */
+  --color-primary-soft: #e6edf6;
+  --color-accent: #ffdd00; /* Goodyear yellow */
+  --color-accent-hover: #fbbd00;
+  --color-accent-text: #0b1d45; /* text on yellow */
+  --color-primary-fill: #013b81; /* solid brand areas: primary buttons, table headers */
+  --color-primary-fill-hover: #0b1d45;
+  --color-on-primary: #ffffff; /* text and icons on primary / danger fills */
+  --color-logo: #04104f; /* the EBR Group navy */
+
+  /* Neutrals */
+  --color-bg: #f2f2f2; /* bg/canvas */
+  --color-bg-subtle: #f7f7f7; /* bg/subtle: table header, panel footer */
+  --color-surface: #ffffff; /* bg/surface */
+  --color-border: #e0e1e2; /* border/default */
+  --color-border-strong: #c6c8ca; /* border/strong: inputs, secondary buttons */
+  --color-text: #231f20; /* text/primary */
+  --color-text-muted: #6d6e71; /* text/secondary */
+  --color-text-faint: #96989b; /* text/muted: placeholders, meta */
+  --color-row-hover: #eef2f7; /* table row under the mouse */
+  --color-segment-selected: #ffffff; /* the picked option of a SegmentedControl */
+
+  /* Icons (components/ui/Icon) */
+  --color-icon: #5a6578; /* default icon grey */
+  --color-icon-faint: #8c96a8; /* search, copy */
+  --color-icon-strong: #172033; /* filter, report, warning */
+
+  /* Status */
+  --color-in: #157a47; /* status/in */
+  --color-in-soft: #e5f5ec; /* status/in-subtle */
+  --color-out: #b3361e; /* status/out */
+  --color-out-soft: #fcece8; /* status/out-subtle */
+  --color-reserve: #8a5a00; /* reserved stock */
+  --color-reserve-soft: #fff7d6;
+  --color-adjust: #013b81; /* physical count adjustment */
+  --color-adjust-soft: #e6edf6;
+  --color-danger: #b3361e;
+  --color-danger-fill: #b3361e; /* solid red areas: danger buttons, overdue badge */
+  --color-danger-fill-hover: #8f2b18;
+  --color-danger-soft: #fcece8;
+  --color-success: #157a47;
+  --color-success-soft: #e5f5ec;
+  --color-warning: #8a5a00;
+  --color-warning-soft: #fff4cc;
+
+  /* Typography */
+  --font-sans: 'PT Sans', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, Consolas, monospace;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-md: 14px;
+  --text-lg: 16px;
+  --text-xl: 18px;
+  --text-2xl: 24px;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  /* Spacing (4px scale) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 28px;
+  --space-8: 32px;
+  --space-10: 40px;
+
+  /* Shape & depth */
+  /* Square corners everywhere; --radius-full is only for circles (avatar, dots, spinner). */
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
+  --radius-full: 999px;
+  --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.06);
+  --shadow-md: 0 4px 12px rgba(16, 24, 40, 0.08);
+  --shadow-lg: 0 12px 32px rgba(16, 24, 40, 0.16);
+  --shadow-panel: -8px 0 24px rgba(23, 33, 51, 0.08);
+  --shadow-sheet: 0 -12px 32px rgba(16, 24, 40, 0.16); /* bottom sheet on phones */
+  --color-overlay: rgba(11, 29, 69, 0.4); /* behind modal dialogs */
+
+  /* Layout */
+  --app-bar-height: 98px;
+  --side-panel-width: 480px;
+  --sidebar-width-collapsed: 64px;
+  --sidebar-width-expanded: 220px;
+  --side-panel-footer-height: 73px; /* 16px padding ×2 + 40px button + 1px border */
+}
+
+/*
+ * Dark theme. Screen only, so printing (reports, reconcile) always uses the light tokens above.
+ * Brand stays Goodyear: the blue is lifted so it reads on dark surfaces; the yellow is unchanged.
+ */
+@media screen {
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+
+    /* Brand */
+    /* --color-primary is text, links and outlines here, so it's lifted for contrast;
+       solid areas keep a deeper Goodyear blue that white and yellow text both read on. */
+    --color-primary: #5b9be8;
+    --color-primary-hover: #7cb0ee;
+    --color-primary-soft: #1a2a42;
+    --color-primary-fill: #1c5bb0;
+    --color-primary-fill-hover: #174c94;
+    --color-accent: #ffdd00;
+    --color-accent-hover: #fbbd00;
+    --color-accent-text: #0b1d45;
+    --color-on-primary: #ffffff;
+    --color-logo: #ffffff;
+
+    /* Neutrals */
+    --color-bg: #121417;
+    --color-bg-subtle: #191c21;
+    --color-surface: #1f2228;
+    --color-border: #2f343c;
+    --color-border-strong: #454c57;
+    --color-text: #e6e7e9;
+    --color-text-muted: #a6aab0;
+    --color-text-faint: #92979f;
+    --color-row-hover: #262d38;
+    --color-segment-selected: #3d4553;
+
+    /* Icons */
+    --color-icon: #9aa3b2;
+    --color-icon-faint: #7d8696;
+    --color-icon-strong: #d5d9e0;
+
+    /* Status */
+    --color-in: #4cc38a;
+    --color-in-soft: #15301f;
+    --color-out: #f07a62;
+    --color-out-soft: #3a1e18;
+    --color-reserve: #e0b040;
+    --color-reserve-soft: #352a10;
+    --color-adjust: #5b9be8;
+    --color-adjust-soft: #1a2a42;
+    --color-danger: #f07a62;
+    --color-danger-fill: #c4452d;
+    --color-danger-fill-hover: #a63a25;
+    --color-danger-soft: #3a1e18;
+    --color-success: #4cc38a;
+    --color-success-soft: #15301f;
+    --color-warning: #e0b040;
+    --color-warning-soft: #352a10;
+
+    /* Depth */
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.45);
+    --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.55);
+    --shadow-panel: -8px 0 24px rgba(0, 0, 0, 0.45);
+    --shadow-sheet: 0 -12px 32px rgba(0, 0, 0, 0.55);
+    --color-overlay: rgba(0, 0, 0, 0.6);
+  }
+}
+
+/*
+ * Breakpoints (CSS can't use variables in @media, so these are written out where used):
+ *   max-width: 1024px  tablet: side panels float over the page instead of beside it
+ *   max-width: 768px   phone: the sidebar is a drawer, smaller app bar, tighter padding
+ *   max-width: 480px   small phone: full-screen side panels, one-column forms
+ * Desktop styles are the defaults; the queries only adjust them.
+ */
+@media (max-width: 768px) {
+  :root {
+    --app-bar-height: 64px;
+  }
+}

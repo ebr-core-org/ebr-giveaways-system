@@ -1,0 +1,105 @@
+// The shapes the API sends. Keep in step with the backend models (backend/src/models).
+
+export type Role = 'admin' | 'encoder'
+
+export interface User {
+  _id: string
+  userId: string
+  name: string
+  role: Role
+  isActive: boolean
+  lastLoginAt?: string | null
+  createdAt?: string
+  lockedUntil?: string | null
+}
+
+export interface UserRef {
+  _id: string
+  name: string
+  userId?: string
+}
+
+export interface Item {
+  _id: string
+  itemId: string
+  name: string
+  typeDesign: string
+  boxNo: string
+  notes: string
+  lowStockThreshold: number | null
+  balance: number
+  pending: number
+  available: number
+  transactionCount: number
+  lastTransactionDate: string | null
+  lastTransactionType: EntryType | null
+  archivedAt: string | null
+}
+
+export type ItemRef = Pick<Item, '_id' | 'itemId' | 'name' | 'typeDesign' | 'boxNo'> & Partial<Pick<Item, 'balance' | 'pending'>>
+
+export type EntryType = 'IN' | 'OUT' | 'ADJUST'
+
+export interface Entry {
+  _id: string
+  item: ItemRef | string
+  date: string
+  type: EntryType
+  quantity: number
+  countedQuantity?: number
+  adjustment?: number
+  source: string
+  notes: string
+  endingBalance: number
+  release?: Pick<Release, '_id' | 'releaseNo' | 'recipient' | 'refNo' | 'requestedBy' | 'reason'> | null
+  createdBy?: UserRef | null
+  createdAt: string
+}
+
+export type ReleaseStatus = 'pending' | 'approved' | 'rejected' | 'cancelled' | 'voided'
+
+export interface ReleaseLine {
+  item: ItemRef
+  quantity: number
+  transaction?: string
+}
+
+export interface Release {
+  _id: string
+  releaseNo: string
+  status: ReleaseStatus
+  lines: ReleaseLine[]
+  recipient: string
+  refNo: string
+  requestedBy: string
+  reason: string
+  notes: string
+  date: string
+  createdBy: UserRef
+  createdAt: string
+  decidedBy?: UserRef | null
+  decidedAt?: string | null
+  selfApproved: boolean
+  voidedBy?: UserRef | null
+  voidedAt?: string | null
+  decisionNote: string
+}
+
+export interface Page<T> {
+  page: number
+  limit: number
+  total: number
+  totalPages: number
+  items?: T[]
+}
+
+export interface AuditEntry {
+  _id: string
+  at: string
+  action: string
+  actor?: { name?: string; userId?: string; role?: string }
+  target?: { type?: string; label?: string }
+  changes?: Record<string, { from: unknown; to: unknown }>
+  details?: Record<string, unknown>
+  ip?: string
+}

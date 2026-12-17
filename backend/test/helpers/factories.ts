@@ -1,0 +1,33 @@
+import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
+import User from '../../src/models/User';
+import Item from '../../src/models/Item';
+import { AUTH_COOKIE } from '../../src/middleware/auth';
+import { jwtSecret } from '../../src/config/env';
+import { nextId } from '../../src/services/ids.service';
+
+export type TestUser = InstanceType<typeof User>;
+
+export const PASSWORD = 'password123';
+// Hashed once with few rounds: the app's 12 rounds would make every test user slow.
+const PASSWORD_HASH = bcrypt.hashSync(PASSWORD, 4);
+
+let seq = 0;
+
+// A saved user (an encoder unless role says otherwise).
+export async function createUser(overrides: Record<string, unknown> = {}): Promise<TestUser> {
+  seq += 1;
+  return User.create({ userId: `user${seq}`, name: `Test User ${seq}`, passwordHash: PASSWORD_HASH, role: 'encoder', ...overrides });
+}
+
+// A saved item with no stock. Give it stock through the API (receive), so the ledger is real.
+export async function createItem(overrides: Record<string, unknown> = {}) {
+  seq += 1;
+  return Item.create({ itemId: await nextId('item'), name: `Test Cap ${seq}`, typeDesign: 'CAP', boxNo: '1', ...overrides });
+}
+
+// The Cookie header that signs `user` in.
+export function authCookie(user: Pick<TestUser, 'id' | 'role'>) {
+  const token = jwt.sign({ sub: user.id, role: user.role }, jwtSecret, { expiresIn: '1h' });
+  return `${AUTH_COOKIE}=${token}`;
+}

@@ -209,6 +209,8 @@
 .panel-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  /* Each card as tall as its own list, not stretched to the tallest one in the row. */
+  align-items: start;
   gap: var(--space-5);
 }
 

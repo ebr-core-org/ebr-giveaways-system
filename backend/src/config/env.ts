@@ -35,9 +35,9 @@ export function parseTrustProxy(value: string | undefined, env: string): number 
 
 export const trustProxy = parseTrustProxy(process.env.TRUST_PROXY, nodeEnv);
 
-// Shown on the Status page and sent with error reports, so a bug report says which build it came
-// from. Render sets RENDER_GIT_COMMIT on every deploy. backend/package.json is two folders up from
-// the sources (src/config) and three from the compiled build (dist/src/config).
+// Returned by GET /api/health and printed at startup, so you can tell which build is running.
+// Render sets RENDER_GIT_COMMIT on every deploy. backend/package.json is two folders up from the
+// sources (src/config) and three from the compiled build (dist/src/config).
 function packageVersion(): string {
   const path = require('path') as typeof import('path');
   const fs = require('fs') as typeof import('fs');

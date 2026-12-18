@@ -137,6 +137,8 @@ export async function importWorkbook({ rows, section, approver, filer, apply }: 
         row: e.row,
         doc: { item: idByKey.get(e.key), section, date: e.date, type: 'IN', quantity: e.quantity, source: e.source, notes: IMPORT_NOTE, importedRow: e.row, createdBy: approver._id },
       }));
+      // One approval time for the whole import: the moment it was saved.
+      const decidedAt = new Date();
       const savedReleases = await Release.create(
         plan.releases.map((r, i) => ({
           releaseNo: releaseNos[i],
@@ -150,7 +152,7 @@ export async function importWorkbook({ rows, section, approver, filer, apply }: 
           lines: r.lines.map((l) => ({ item: idByKey.get(l.key), quantity: l.quantity })),
           createdBy: filer._id,
           decidedBy: approver._id,
-          decidedAt: new Date(),
+          decidedAt,
           selfApproved: filer._id.equals(approver._id),
           importedRow: r.lines[0].row,
         })),

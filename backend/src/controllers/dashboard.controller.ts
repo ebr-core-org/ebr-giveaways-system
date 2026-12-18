@@ -25,7 +25,8 @@ export async function getDashboard(req: Request, res: Response) {
       { $match: { section, type: 'OUT', date: { $gte: monthStart, $lt: new Date(today().getTime() + DAY_MS) } } },
       { $group: { _id: null, quantity: { $sum: '$quantity' } } },
     ]),
-    Release.find({ section, status: 'approved' }).sort({ decidedAt: -1 }).limit(8).populate('lines.item', 'itemId name').lean(),
+    // Imported releases share one approval time, so the release date then number order them.
+    Release.find({ section, status: 'approved' }).sort({ decidedAt: -1, date: -1, releaseNo: -1 }).limit(8).populate('lines.item', 'itemId name').lean(),
   ]);
   res.json({
     itemCount,

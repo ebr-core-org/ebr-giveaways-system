@@ -64,6 +64,7 @@ unless every item's balance equals the workbook's last ENDING BALANCE.
 cd backend
 npm run import:workbook -- /path/to/EBR_Inventory_Giveaways.xlsm --as <manager username>           # dry run: report only
 npm run import:workbook -- /path/to/EBR_Inventory_Giveaways.xlsm --as <manager username> --apply   # save
+npm run import:workbook -- /path/to/EBR_Inventory_Giveaways.xlsm --as <manager username> --filed-by <username> --apply   # releases filed by that account
 ```
 
 Always do the dry run first. Workbooks are git-ignored: they hold real names.

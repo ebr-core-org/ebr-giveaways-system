@@ -6,6 +6,10 @@
 //   npm run import:workbook -- <path to .xlsm> --as <manager username>            (dry run: report only)
 //   npm run import:workbook -- <path to .xlsm> --as <manager username> --apply    (saves)
 //
+// The releases are recorded as approved by the --as manager. Add --filed-by <username> to record
+// them as filed by another active account (an encoder, say) instead of the manager; without it the
+// manager filed them too, and they show as released directly.
+//
 // Saves only into an empty database (no items yet), all in one transaction. It uses MONGO_URI and
 // MONGO_DB_NAME from backend/.env: always do the dry run first.
 import ExcelJS from 'exceljs';
@@ -54,8 +58,11 @@ function arg(name: string) {
 async function main() {
   const file = process.argv[2];
   const asUser = arg('--as')?.toLowerCase();
+  const filedByUser = arg('--filed-by')?.toLowerCase();
   const apply = process.argv.includes('--apply');
-  if (!file || file.startsWith('--') || !asUser) throw new Error('Usage: npm run import:workbook -- <file.xlsm> --as <manager username> [--apply]');
+  const usage = 'Usage: npm run import:workbook -- <file.xlsm> --as <manager username> [--filed-by <username>] [--apply]';
+  if (!file || file.startsWith('--') || !asUser) throw new Error(usage);
+  if (process.argv.includes('--filed-by') && (!filedByUser || filedByUser.startsWith('--'))) throw new Error(usage);
 
   const plan = planImport(await readRows(file));
   const pieces = (lines: { quantity: number }[]) => lines.reduce((sum, l) => sum + l.quantity, 0);
@@ -70,6 +77,9 @@ async function main() {
   console.log(`Database: ${mongoose.connection.host} / ${mongoDbName}`);
   const admin = await User.findOne({ userId: asUser, role: 'admin', isActive: true });
   if (!admin) throw new Error(`No active manager account "${asUser}" in ${mongoDbName}. Create it first (npm run seed:admin).`);
+  const filer = filedByUser ? await User.findOne({ userId: filedByUser, isActive: true }) : admin;
+  if (!filer) throw new Error(`No active account "${filedByUser}" in ${mongoDbName}. Create it first on the Users page.`);
+  console.log(`Releases: filed by ${filer.name} (${filer.userId}), approved by ${admin.name} (${admin.userId})`);
   if ((await Item.exists({})) || (await Release.exists({}))) {
     throw new Error(`${mongoDbName} already has items or releases; the import only runs into an empty database.`);
   }
@@ -104,10 +114,10 @@ async function main() {
         reason: 'Other' as const,
         notes: [r.notes, `${IMPORT_NOTE} (customer: ${r.customer})`].filter(Boolean).join(' · '),
         lines: r.lines.map((l) => ({ item: idByKey.get(l.key), quantity: l.quantity })),
-        createdBy: admin._id,
+        createdBy: filer._id,
         decidedBy: admin._id,
         decidedAt: new Date(),
-        selfApproved: true,
+        selfApproved: filer._id.equals(admin._id),
         importedRow: r.lines[0].row,
       }));
       const savedReleases = await Release.create(releases, { session, ordered: true });

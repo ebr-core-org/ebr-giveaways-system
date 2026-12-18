@@ -9,8 +9,6 @@ export const auth = {
   logout: () => api.post('/auth/logout'),
 }
 
-export const health = () => api.get<{ status: string; db: string; version: string }>('/health').then((r) => r.data)
-
 export interface ItemQuery {
   search?: string
   type?: string

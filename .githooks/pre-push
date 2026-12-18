@@ -5,7 +5,7 @@
 #
 # Turn it on once per clone:   git config core.hooksPath .githooks
 # Skip it once (emergencies):  git push --no-verify
-# See TESTING.md.
+# See "Tests" in README.md.
 
 root=$(git rev-parse --show-toplevel) || exit 1
 failed=""

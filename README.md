@@ -110,6 +110,8 @@ One Web Service from the repo's `Dockerfile`. Environment variables:
 | `JWT_SECRET` | a long random string (see `.env.example`) |
 | `CLIENT_ORIGIN` | the site's URL, e.g. `https://ebr-giveaways.onrender.com` |
 | `TRUST_PROXY` | leave empty (production trusts Render's one proxy) |
+| `VITE_SENTRY_DSN` | optional: the Sentry project's DSN, for error reports from the app (used when the app is built) |
+| `VITE_APP_VERSION` | optional: the version shown with those error reports |
 
 Then run `npm run seed:admin` once against the production database for the manager's account.
 

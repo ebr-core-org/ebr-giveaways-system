@@ -6,6 +6,12 @@ WORKDIR /app/frontend
 COPY frontend/package*.json ./
 RUN npm ci
 COPY frontend/ ./
+# Vite bakes VITE_* variables into the app at build time, and a Docker build only sees the
+# service's environment variables it declares here (Render passes them as build args). Without
+# a DSN, no error reports are sent (frontend/src/instrument.ts).
+ARG VITE_SENTRY_DSN
+ARG VITE_APP_VERSION
+ENV VITE_SENTRY_DSN=$VITE_SENTRY_DSN VITE_APP_VERSION=$VITE_APP_VERSION
 RUN npm run build
 
 # 2. Compile the backend (TypeScript and JavaScript) into backend/dist, then keep only the

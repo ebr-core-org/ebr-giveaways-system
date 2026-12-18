@@ -81,6 +81,32 @@ describe('importing a workbook from the Import page', () => {
     expect(await Item.countDocuments({ section: 'office' })).toBe(0);
   });
 
+  it('gives every imported release one approval time', async () => {
+    const file = await workbook([
+      ['GY Cap Blue', '29', 'CAP', '8/1/2026', '', 'IN', 10, 10],
+      ['GY Cap Blue', '29', 'CAP', '8/2/2026', 'Ana', 'OUT', 1, 9],
+      ['GY Cap Blue', '29', 'CAP', '8/3/2026', 'Ben', 'OUT', 1, 8],
+    ]);
+    expect((await upload(manager, file, { apply: '1' })).status).toBe(201);
+    expect(new Set((await Release.find().lean()).map((r) => r.decidedAt!.getTime())).size).toBe(1);
+  });
+
+  it('lists releases approved at the same time by release date on the dashboard, latest first', async () => {
+    const item = await createItem();
+    const decidedAt = new Date();
+    // Saved out of date order, so the order the database keeps them in can't pass for the right one.
+    const saved = [
+      { releaseNo: 'REL-00002', recipient: 'Ben', date: new Date('2026-08-05') },
+      { releaseNo: 'REL-00001', recipient: 'Ana', date: new Date('2026-08-02') },
+      { releaseNo: 'REL-00003', recipient: 'Cy', date: new Date('2026-08-03') },
+    ];
+    for (const r of saved) {
+      await Release.create({ ...r, section: 'giveaways', status: 'approved', reason: 'Other', lines: [{ item: item._id, quantity: 1 }], createdBy: manager._id, decidedBy: manager._id, decidedAt });
+    }
+    const dashboard = await request(app).get('/api/dashboard').set('Cookie', authCookie(manager));
+    expect(dashboard.body.recent.map((r: { recipient: string }) => r.recipient)).toEqual(['Ben', 'Cy', 'Ana']);
+  });
+
   it('is for the manager only, and needs a readable workbook', async () => {
     expect((await upload(encoder, await workbook(GOOD))).status).toBe(403);
     expect((await upload(manager, Buffer.from('not a workbook'))).status).toBe(400);

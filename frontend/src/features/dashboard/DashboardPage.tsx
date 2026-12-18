@@ -8,6 +8,21 @@ import type { Release } from '../../api/types'
 const linesText = (release: Release) =>
   release.lines.map((l) => `${l.quantity} × ${l.item?.name ?? 'item'}`).join(', ')
 
+// A card's title, with how many there are (when given) and a link to the full list.
+function CardHeader({ title, count, to }: { title: string; count?: number; to: string }) {
+  return (
+    <div className="card-header">
+      <h2>
+        {title}
+        {count ? <span className="card-count">{formatNumber(count)}</span> : null}
+      </h2>
+      <Link to={to} className="card-link">
+        View all
+      </Link>
+    </div>
+  )
+}
+
 export default function DashboardPage() {
   const { user } = useAuth()
   const isAdmin = user!.role === 'admin'
@@ -45,51 +60,54 @@ export default function DashboardPage() {
               </Link>
             </div>
 
-            <div className="panel-grid">
-              <section className="card">
-                <h2>Waiting for approval</h2>
-                {data.pending.length === 0 ? (
-                  <p className="muted">Nothing is waiting.</p>
-                ) : (
-                  <ul className="list-plain">
-                    {data.pending.map((r) => (
-                      <li key={r._id}>
-                        <Link to={`/releases?open=${r._id}`}>
-                          <strong>{r.releaseNo}</strong> · {r.recipient}
-                        </Link>
-                        <div className="small muted">
-                          {linesText(r)} · filed by {r.createdBy?.name} on {formatDate(r.createdAt)}
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
+            {/* To act on (left), what went out lately (right). One column on narrow screens. */}
+            <div className="dashboard-grid">
+              <div className="dashboard-column">
+                <section className="card">
+                  <CardHeader title="Waiting for approval" count={data.pendingCount} to="/releases" />
+                  {data.pending.length === 0 ? (
+                    <p className="muted">Nothing is waiting.</p>
+                  ) : (
+                    <ul className="list-plain list-divided">
+                      {data.pending.map((r) => (
+                        <li key={r._id}>
+                          <Link to={`/releases?open=${r._id}`}>
+                            <strong>{r.releaseNo}</strong> · {r.recipient}
+                          </Link>
+                          <div className="small muted">
+                            {linesText(r)} · filed by {r.createdBy?.name} on {formatDate(r.createdAt)}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+
+                <section className="card">
+                  <CardHeader title="Low stock" count={data.lowStock.length} to="/items?stock=low" />
+                  {data.lowStock.length === 0 ? (
+                    <p className="muted">No items are at or below their alert level.</p>
+                  ) : (
+                    <ul className="list-plain list-divided">
+                      {data.lowStock.map((item) => (
+                        <li key={item._id}>
+                          <Link to={`/items?open=${item._id}`}>{item.name}</Link>
+                          <div className="small muted">
+                            {formatNumber(item.available)} available · alert at {item.lowStockThreshold} · Box {item.boxNo || '—'}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              </div>
 
               <section className="card">
-                <h2>Low stock</h2>
-                {data.lowStock.length === 0 ? (
-                  <p className="muted">No items are at or below their alert level.</p>
-                ) : (
-                  <ul className="list-plain">
-                    {data.lowStock.map((item) => (
-                      <li key={item._id}>
-                        <Link to={`/items?open=${item._id}`}>{item.name}</Link>
-                        <div className="small muted">
-                          {formatNumber(item.available)} available · alert at {item.lowStockThreshold} · Box {item.boxNo || '—'}
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-
-              <section className="card">
-                <h2>Recently released</h2>
+                <CardHeader title="Recently released" to="/releases?tab=approved" />
                 {data.recent.length === 0 ? (
                   <p className="muted">Nothing released yet.</p>
                 ) : (
-                  <ul className="list-plain">
+                  <ul className="list-plain list-divided">
                     {data.recent.map((r) => (
                       <li key={r._id}>
                         <Link to={`/releases?open=${r._id}`}>

@@ -1,4 +1,4 @@
-// Brings the old giveaways workbook (EBR_Inventory_Giveaways.xlsm) into the database: its items,
+// Brings the old giveaways workbook (EBR_Inventory_Giveaways.xlsm) into the Giveaways section: its items,
 // every IN as a stock-in entry, and every OUT as an approved release (one per recipient per day).
 // Balances are worked out again from the ledger and must match the workbook's last ENDING BALANCE
 // for every item, or nothing is saved.
@@ -10,7 +10,7 @@
 // them as filed by another active account (an encoder, say) instead of the manager; without it the
 // manager filed them too, and they show as released directly.
 //
-// Saves only into an empty database (no items yet), all in one transaction. It uses MONGO_URI and
+// Saves only while Giveaways has no items and no section has releases, all in one transaction. It uses MONGO_URI and
 // MONGO_DB_NAME from backend/.env: always do the dry run first.
 import ExcelJS from 'exceljs';
 import mongoose from 'mongoose';
@@ -26,6 +26,7 @@ import { recalculateItem } from '../src/services/stock.service';
 import { planImport, type WorkbookRow } from './lib/workbook';
 
 const IMPORT_NOTE = 'Imported from the giveaways workbook';
+const section = 'giveaways' as const;
 
 function cellText(cell: ExcelJS.Cell): string {
   const value = cell.value as unknown;
@@ -80,11 +81,12 @@ async function main() {
   const filer = filedByUser ? await User.findOne({ userId: filedByUser, isActive: true }) : admin;
   if (!filer) throw new Error(`No active account "${filedByUser}" in ${mongoDbName}. Create it first on the Users page.`);
   console.log(`Releases: filed by ${filer.name} (${filer.userId}), approved by ${admin.name} (${admin.userId})`);
-  if ((await Item.exists({})) || (await Release.exists({}))) {
-    throw new Error(`${mongoDbName} already has items or releases; the import only runs into an empty database.`);
+  // Release numbers are one series for every section, so no section may have releases yet.
+  if ((await Item.exists({ section })) || (await Release.exists({}))) {
+    throw new Error(`${mongoDbName} already has Giveaways items, or releases in any section; the import only runs before those exist.`);
   }
 
-  // The database is empty, so numbering starts at GA-00001 and REL-00001. The counters are set
+  // Nothing yet, so numbering starts at GA-00001 and REL-00001. The counters are set
   // inside the transaction, so a dry run or a failed import leaves them as they were.
   const itemIds = plan.items.map((_, i) => formatId('item', i + 1));
   const releaseNos = plan.releases.map((_, i) => formatId('release', i + 1));
@@ -95,7 +97,7 @@ async function main() {
       await Counter.updateOne({ _id: 'itemId' }, { $set: { seq: itemIds.length } }, { upsert: true, session });
       await Counter.updateOne({ _id: 'releaseNo' }, { $set: { seq: releaseNos.length } }, { upsert: true, session });
       const created = await Item.create(
-        plan.items.map((item, i) => ({ itemId: itemIds[i], name: item.name, typeDesign: item.typeDesign, boxNo: item.boxNo, notes: IMPORT_NOTE, createdBy: admin._id })),
+        plan.items.map((item, i) => ({ section, itemId: itemIds[i], name: item.name, typeDesign: item.typeDesign, boxNo: item.boxNo, notes: IMPORT_NOTE, createdBy: admin._id })),
         { session, ordered: true },
       );
       const idByKey = new Map(plan.items.map((item, i) => [item.key, created[i]._id]));
@@ -103,10 +105,11 @@ async function main() {
       // Workbook order within a day: entries are saved by row number, so _id keeps it.
       const entries: { row: number; doc: Record<string, unknown> }[] = plan.ins.map((e) => ({
         row: e.row,
-        doc: { item: idByKey.get(e.key), date: e.date, type: 'IN', quantity: e.quantity, source: e.source, notes: IMPORT_NOTE, importedRow: e.row, createdBy: admin._id },
+        doc: { item: idByKey.get(e.key), section, date: e.date, type: 'IN', quantity: e.quantity, source: e.source, notes: IMPORT_NOTE, importedRow: e.row, createdBy: admin._id },
       }));
       const releases = plan.releases.map((r, i) => ({
         releaseNo: releaseNos[i],
+        section,
         status: 'approved' as const,
         date: r.date,
         recipient: r.recipient,
@@ -123,7 +126,7 @@ async function main() {
       const savedReleases = await Release.create(releases, { session, ordered: true });
       savedReleases.forEach((release, i) =>
         plan.releases[i].lines.forEach((line, j) =>
-          entries.push({ row: line.row, doc: { item: release.lines[j].item, date: release.date, type: 'OUT', quantity: line.quantity, release: release._id, notes: release.notes, importedRow: line.row, createdBy: admin._id } }),
+          entries.push({ row: line.row, doc: { item: release.lines[j].item, section, date: release.date, type: 'OUT', quantity: line.quantity, release: release._id, notes: release.notes, importedRow: line.row, createdBy: admin._id } }),
         ),
       );
       entries.sort((a, b) => a.row - b.row);

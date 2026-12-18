@@ -1,4 +1,5 @@
 import axios from 'axios'
+import type { Section } from './types'
 
 // In dev, Vite proxies /api to the backend (see vite.config.js). In production the backend
 // serves this app, so /api is the same site.
@@ -7,6 +8,19 @@ const api = axios.create({
   withCredentials: true,
   // Lists go out as repeated keys (?status=a&status=b), which Express reads as an array.
   paramsSerializer: { indexes: null },
+})
+
+// The section the pages show (features/section/SectionProvider.tsx), sent with every request.
+// The server uses it for the manager; an encoder always gets their own section.
+let section: Section | null = null
+
+export function setRequestSection(value: Section | null) {
+  section = value
+}
+
+api.interceptors.request.use((config) => {
+  if (section && !config.headers['X-Section']) config.headers['X-Section'] = section
+  return config
 })
 
 // Drops empty strings and empty lists, so they don't show up in the query string.

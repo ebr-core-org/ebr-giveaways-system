@@ -102,7 +102,7 @@ export default function LoginPage() {
         </div>
 
         <div className="login-brand">
-          <p className="login-brand-name">EBR Giveaways</p>
+          <p className="login-brand-name">EBR Giveaways & Office Supplies</p>
           <p>By EBR IT Solutions</p>
         </div>
 

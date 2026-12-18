@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { SECTIONS } from '../config/sections';
 
 // Every action an audit log entry can record. See services/audit.service.ts.
 const ACTIONS = [
@@ -52,6 +53,8 @@ const auditLogSchema = new mongoose.Schema(
     // Edits: { field: { from, to } } for the fields that changed.
     changes: mongoose.Schema.Types.Mixed,
     details: mongoose.Schema.Types.Mixed,
+    // The section the item, stock, release or report action was in. Empty for logins and users.
+    section: { type: String, enum: SECTIONS },
     ip: String,
     userAgent: String,
   },

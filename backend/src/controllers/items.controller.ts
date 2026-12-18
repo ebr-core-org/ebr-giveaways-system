@@ -8,7 +8,7 @@ import { inTransaction } from '../utils/db';
 import { nextId } from '../services/ids.service';
 import { diff, itemTarget, record } from '../services/audit.service';
 import { settleItems } from '../services/stock.service';
-import { isAdmin } from '../middleware/auth';
+import { isAdmin, sectionOf } from '../middleware/auth';
 
 const { ACTIVE, tidy, tidyUpper } = Item;
 const EDITABLE = ['name', 'typeDesign', 'boxNo', 'notes', 'lowStockThreshold'];
@@ -38,9 +38,10 @@ function parseItemFields(req: Request, body: Record<string, unknown>, { partial 
   return fields;
 }
 
-// The same name + type + box, ignoring case and spacing.
-async function findDuplicate(fields: { name?: unknown; typeDesign?: unknown; boxNo?: unknown }, exceptId?: unknown) {
+// The same name + type + box in the request's section, ignoring case and spacing.
+async function findDuplicate(req: Request, fields: { name?: unknown; typeDesign?: unknown; boxNo?: unknown }, exceptId?: unknown) {
   return Item.findOne({
+    section: sectionOf(req),
     name: tidy(fields.name),
     typeDesign: tidyUpper(fields.typeDesign),
     boxNo: tidy(fields.boxNo),
@@ -50,10 +51,17 @@ async function findDuplicate(fields: { name?: unknown; typeDesign?: unknown; box
     .lean();
 }
 
+// An item of the request's section, or 404: another section's items are not found.
+async function sectionItem(req: Request) {
+  const item = await Item.findOne({ _id: parseObjectId(req.params.id, 'Item'), section: sectionOf(req) });
+  if (!item) throw new HttpError(404, 'Item not found');
+  return item;
+}
+
 // GET /api/items?search=&type=&box=&stock=in|out|low&archived=1&sort=name|box|stock|recent&page=&limit=
 export async function listItems(req: Request, res: Response) {
   const { page, limit, skip } = parsePage(req.query, { defaultLimit: 50, maxLimit: 200 });
-  const filter: Record<string, any> = req.query.archived === '1' ? { archivedAt: { $ne: null } } : { ...ACTIVE };
+  const filter: Record<string, any> = { section: sectionOf(req), ...(req.query.archived === '1' ? { archivedAt: { $ne: null } } : ACTIVE) };
   const search = allWordsFilter(req.query.search, ['name', 'itemId', 'typeDesign', 'boxNo']);
   if (search) filter.$and = search.$and;
   if (req.query.type) filter.typeDesign = tidyUpper(req.query.type);
@@ -76,19 +84,22 @@ export async function listItems(req: Request, res: Response) {
 
 // GET /api/items/facets — the types and boxes in use, for filters and the item form.
 export async function itemFacets(req: Request, res: Response) {
-  const [types, boxes] = await Promise.all([Item.distinct('typeDesign', ACTIVE), Item.distinct('boxNo', ACTIVE)]);
+  const section = sectionOf(req);
+  const inUse = { ...ACTIVE, section };
+  const [types, boxes] = await Promise.all([Item.distinct('typeDesign', inUse), Item.distinct('boxNo', inUse)]);
   const collator = new Intl.Collator('en', { numeric: true });
+  // The suggested giveaway kinds only in Giveaways; Office Supplies starts with its own as typed.
+  const suggested = section === 'giveaways' ? Item.DEFAULT_TYPES : [];
   res.json({
-    types: [...new Set([...Item.DEFAULT_TYPES, ...types.filter(Boolean)])].sort(collator.compare),
+    types: [...new Set([...suggested, ...types.filter(Boolean)])].sort(collator.compare),
     boxes: boxes.filter(Boolean).sort(collator.compare),
   });
 }
 
 // GET /api/items/:id — the item, its whole ledger (stock card) and its pending requests.
 export async function getItem(req: Request, res: Response) {
-  const id = parseObjectId(req.params.id, 'Item');
-  const item = await Item.findById(id);
-  if (!item) throw new HttpError(404, 'Item not found');
+  const item = await sectionItem(req);
+  const id = item._id;
   const [entries, pending] = await Promise.all([
     Transaction.find({ item: id })
       .sort(Transaction.LEDGER_ORDER)
@@ -108,14 +119,15 @@ export async function createItem(req: Request, res: Response) {
   const opening = body.openingQuantity === undefined || body.openingQuantity === '' ? 0 : parseWholeNumber(body.openingQuantity, 'Opening quantity');
   const date = body.date ? parsePastDay(body.date) : today();
   // Archived items count too: their name, type and box stay taken until they're restored or renamed.
-  if (await findDuplicate(fields)) throw new HttpError(409, 'An item with this name, type and box already exists');
+  if (await findDuplicate(req, fields)) throw new HttpError(409, 'An item with this name, type and box already exists');
 
-  const itemId = await nextId('item');
+  const section = sectionOf(req);
+  const itemId = await nextId('item', section);
   const item = await inTransaction(async (session) => {
-    const [created] = await Item.create([{ ...fields, itemId, createdBy: req.user!._id }], { session });
+    const [created] = await Item.create([{ ...fields, section, itemId, createdBy: req.user!._id }], { session });
     if (opening > 0) {
       await Transaction.create(
-        [{ item: created._id, date, type: 'IN', quantity: opening, source: String(body.source ?? 'Opening stock'), createdBy: req.user!._id }],
+        [{ item: created._id, section, date, type: 'IN', quantity: opening, source: String(body.source ?? 'Opening stock'), createdBy: req.user!._id }],
         { session },
       );
     }
@@ -128,16 +140,14 @@ export async function createItem(req: Request, res: Response) {
 
 // PATCH /api/items/:id { name?, typeDesign?, boxNo?, notes?, lowStockThreshold? }
 export async function updateItem(req: Request, res: Response) {
-  const id = parseObjectId(req.params.id, 'Item');
-  const item = await Item.findById(id);
-  if (!item) throw new HttpError(404, 'Item not found');
+  const item = await sectionItem(req);
   const fields = parseItemFields(req, req.body ?? {}, { partial: true });
   const before = item.toObject() as unknown as Record<string, unknown>;
   item.set(fields);
   const after = item.toObject() as unknown as Record<string, unknown>;
   const changes = diff(before, after, EDITABLE);
   if (changes) {
-    if (await findDuplicate(after, id)) throw new HttpError(409, 'An item with this name, type and box already exists');
+    if (await findDuplicate(req, after, item._id)) throw new HttpError(409, 'An item with this name, type and box already exists');
     await item.save();
     await record(req, { action: 'item.update', target: itemTarget(item), changes });
   }
@@ -147,9 +157,7 @@ export async function updateItem(req: Request, res: Response) {
 // POST /api/items/:id/archive and /restore (manager). Archived items are hidden and take no new
 // entries; an item that pending requests still hold can't be archived.
 export async function archiveItem(req: Request, res: Response) {
-  const id = parseObjectId(req.params.id, 'Item');
-  const item = await Item.findById(id);
-  if (!item) throw new HttpError(404, 'Item not found');
+  const item = await sectionItem(req);
   if (item.archivedAt) return res.json({ item });
   if (item.pending > 0) throw new HttpError(409, 'Pending release requests still hold this item. Approve, reject or cancel them first.');
   item.set({ archivedAt: new Date(), archivedBy: req.user!._id });
@@ -159,9 +167,7 @@ export async function archiveItem(req: Request, res: Response) {
 }
 
 export async function restoreItem(req: Request, res: Response) {
-  const id = parseObjectId(req.params.id, 'Item');
-  const item = await Item.findById(id);
-  if (!item) throw new HttpError(404, 'Item not found');
+  const item = await sectionItem(req);
   if (!item.archivedAt) return res.json({ item });
   item.set({ archivedAt: null, archivedBy: null });
   await item.save();

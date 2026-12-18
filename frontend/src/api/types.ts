@@ -2,11 +2,16 @@
 
 export type Role = 'admin' | 'encoder'
 
+// Keep in step with backend/src/config/sections.ts.
+export type Section = 'giveaways' | 'office'
+
 export interface User {
   _id: string
   userId: string
   name: string
   role: Role
+  // Where an encoder works. The manager sees every section.
+  section?: Section
   isActive: boolean
   lastLoginAt?: string | null
   createdAt?: string
@@ -101,5 +106,6 @@ export interface AuditEntry {
   target?: { type?: string; label?: string }
   changes?: Record<string, { from: unknown; to: unknown }>
   details?: Record<string, unknown>
+  section?: Section
   ip?: string
 }

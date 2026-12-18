@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { SECTIONS } from '../config/sections';
 
 // The stock ledger. IN adds stock (received). OUT takes it away, and only comes from an approved
 // release (models/Release.ts). ADJUST is a physical count: it sets the balance to what was
@@ -9,6 +10,8 @@ const TYPES = ['IN', 'OUT', 'ADJUST'] as const;
 const transactionSchema = new mongoose.Schema(
   {
     item: { type: mongoose.Schema.Types.ObjectId, ref: 'Item', required: true },
+    // Its item's section (config/sections.ts), kept here so lists and reports filter without a join.
+    section: { type: String, enum: SECTIONS, required: true },
     // Calendar day only, stored as UTC midnight.
     date: { type: Date, required: true },
     type: { type: String, enum: TYPES, required: true },
@@ -49,7 +52,7 @@ const transactionSchema = new mongoose.Schema(
 
 // Ledger order for one item: by date, then by entry order.
 transactionSchema.index({ item: 1, date: 1, _id: 1 });
-transactionSchema.index({ date: 1 });
+transactionSchema.index({ section: 1, date: 1 });
 transactionSchema.index({ release: 1 }, { sparse: true });
 
 export = Object.assign(mongoose.model('Transaction', transactionSchema), {

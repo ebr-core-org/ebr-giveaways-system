@@ -5,6 +5,8 @@ import { reports, type ReportKind } from '../../api/endpoints'
 import { getErrorMessage } from '../../api/client'
 import { saveDownload } from '../../api/download'
 import { formatDate, formatNumber, todayInputValue } from '../../utils/format'
+import { useSection } from '../section/useSection'
+import { sectionLabel } from '../../utils/sections'
 import type { ItemRef } from '../../api/types'
 
 interface SummaryRow {
@@ -36,12 +38,13 @@ interface ReleasedRow {
 const REPORTS: { kind: ReportKind; title: string; description: string; range: boolean }[] = [
   { kind: 'summary', title: 'Summary', description: "Every item's ending balance as of a day.", range: false },
   { kind: 'movement', title: 'Stock movement', description: 'Received, released and count changes per item for a period (one day for a daily report).', range: true },
-  { kind: 'released', title: 'Giveaways released', description: 'Who got what, when and why, for a period.', range: true },
+  { kind: 'released', title: 'Released', description: 'Who got what, when and why, for a period.', range: true },
 ]
 
 const monthStart = () => `${todayInputValue().slice(0, 8)}01`
 
 export default function ReportsPage() {
+  const { section } = useSection()
   const [kind, setKind] = useState<ReportKind>('summary')
   const [asOf, setAsOf] = useState(todayInputValue())
   const [from, setFrom] = useState(monthStart())
@@ -69,7 +72,7 @@ export default function ReportsPage() {
     setBusy('download')
     setError('')
     try {
-      saveDownload(await reports.download(kind, params), `Giveaways_${kind}.xlsx`)
+      saveDownload(await reports.download(kind, params), `${sectionLabel(section).replace(/\s+/g, '_')}_${kind}.xlsx`)
     } catch {
       setError('Could not download the report. Check the dates and try again.')
     } finally {

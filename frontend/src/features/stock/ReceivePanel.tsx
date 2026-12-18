@@ -46,7 +46,7 @@ export default function ReceivePanel({ initialItem, onClose, onSaved }: { initia
   return (
     <SidePanel
       title="Receive stock"
-      subtitle="Giveaways that came in. Each item's balance goes up."
+      subtitle="Stock that came in. Each item's balance goes up."
       onClose={onClose}
       as="form"
       bodyProps={{ onSubmit: handleSubmit, noValidate: true }}

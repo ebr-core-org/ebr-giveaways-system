@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { SECTIONS } from '../config/sections';
 
 // Why a giveaway goes out. Keep in step with frontend/src/utils/releases.ts.
 const REASONS = ['Customer promo', 'Employee', 'Event', 'Management request', 'Other'] as const;
@@ -30,6 +31,8 @@ const releaseSchema = new mongoose.Schema(
   {
     // Permanent, human-readable number such as REL-00001 (services/ids.service.ts).
     releaseNo: { type: String, required: true },
+    // Which stockroom it comes out of (config/sections.ts), the same as its items'.
+    section: { type: String, enum: SECTIONS, required: true },
     status: { type: String, enum: STATUSES, default: 'pending' },
     lines: {
       type: [lineSchema],
@@ -62,8 +65,8 @@ const releaseSchema = new mongoose.Schema(
 );
 
 releaseSchema.index({ releaseNo: 1 }, { unique: true });
-releaseSchema.index({ status: 1, createdAt: -1 });
+releaseSchema.index({ section: 1, status: 1, createdAt: -1 });
 releaseSchema.index({ 'lines.item': 1, status: 1 });
-releaseSchema.index({ date: -1 });
+releaseSchema.index({ section: 1, date: -1 });
 
 export = Object.assign(mongoose.model('Release', releaseSchema), { REASONS, STATUSES, LINE_LIMIT });

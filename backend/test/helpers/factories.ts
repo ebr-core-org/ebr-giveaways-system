@@ -5,6 +5,7 @@ import Item from '../../src/models/Item';
 import { AUTH_COOKIE } from '../../src/middleware/auth';
 import { jwtSecret } from '../../src/config/env';
 import { nextId } from '../../src/services/ids.service';
+import type { Section } from '../../src/config/sections';
 
 export type TestUser = InstanceType<typeof User>;
 
@@ -20,10 +21,12 @@ export async function createUser(overrides: Record<string, unknown> = {}): Promi
   return User.create({ userId: `user${seq}`, name: `Test User ${seq}`, passwordHash: PASSWORD_HASH, role: 'encoder', ...overrides });
 }
 
-// A saved item with no stock. Give it stock through the API (receive), so the ledger is real.
+// A saved item with no stock (in Giveaways unless overrides say otherwise). Give it stock through
+// the API (receive), so the ledger is real.
 export async function createItem(overrides: Record<string, unknown> = {}) {
   seq += 1;
-  return Item.create({ itemId: await nextId('item'), name: `Test Cap ${seq}`, typeDesign: 'CAP', boxNo: '1', ...overrides });
+  const section = (overrides.section as Section | undefined) ?? 'giveaways';
+  return Item.create({ section, itemId: await nextId('item', section), name: `Test Cap ${seq}`, typeDesign: 'CAP', boxNo: '1', ...overrides });
 }
 
 // The Cookie header that signs `user` in.

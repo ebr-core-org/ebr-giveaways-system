@@ -9,7 +9,11 @@ inventory system's.
 
 ## How it works
 
-- **Items** have an item ID (GA-00001), a name, a type and a box / plastic number.
+- **Two sections: Giveaways and Office Supplies.** Same screens and process, separate items,
+  releases, stock entries and reports. Each encoder works in the one section on their account; the
+  manager sees both and switches in the sidebar. Item IDs are GA-00001 in Giveaways and OS-00001
+  in Office Supplies; release numbers (REL-00001) are one series for both.
+- **Items** have an item ID, a name, a type and a box / plastic number.
 - **Stock** is a ledger: *received* (IN), *released* (OUT) and *counts* (a physical count sets the
   balance). Balances are always recalculated from the whole ledger, so a back-dated or rolled-back
   entry never leaves a wrong balance (the workbook's main problem).
@@ -52,6 +56,16 @@ cd frontend && npm test     # components, in a simulated browser
 ```
 
 CI runs both, plus type checks, lint and the production build, on every PR to `main` and every push to `main`.
+
+## Sections on an existing database
+
+Data saved before sections existed has no section. Put it in Giveaways once (dry run first):
+
+```bash
+cd backend
+npm run migrate:sections               # dry run: report only
+npm run migrate:sections -- --apply    # save
+```
 
 ## Bring over the old workbook
 

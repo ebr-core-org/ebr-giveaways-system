@@ -6,6 +6,8 @@ import Logo from '../ui/Logo'
 import logoutIcon from '../../assets/icons/logout.svg'
 import chevronIcon from '../../assets/icons/chevron-down-sm.svg'
 import { useAuth } from '../../features/auth/useAuth'
+import { useSection } from '../../features/section/useSection'
+import { sectionLabel } from '../../utils/sections'
 import ThemeToggle from '../../features/theme/ThemeToggle'
 import { ROLE_LABELS } from '../../utils/roles'
 import { useClickOutside } from '../../hooks/useClickOutside'
@@ -34,6 +36,7 @@ interface AppBarProps {
 
 export default function AppBar({ isNavOpen = false, onMenuClick, onNavigate }: AppBarProps) {
   const { user: currentUser, logout } = useAuth()
+  const { section } = useSection()
   // Only rendered inside <ProtectedRoute>, so someone is logged in.
   const user = currentUser!
   const [isLoggingOut, setIsLoggingOut] = useState(false)
@@ -72,7 +75,8 @@ export default function AppBar({ isNavOpen = false, onMenuClick, onNavigate }: A
         </button>
         <Link to="/" className="app-bar-brand" onClick={onNavigate}>
           <Logo size="sm" />
-          <span>EBR Giveaways</span>
+          {/* "EBR Giveaways" or "EBR Office Supplies": the section the pages show. */}
+          <span>EBR {sectionLabel(section)}</span>
         </Link>
       </div>
 

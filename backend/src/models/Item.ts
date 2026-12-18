@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { SECTIONS } from '../config/sections';
 
 // Kinds of giveaway (TYPE / DESIGN in the old workbook). Offered as choices; new ones can be typed.
 const DEFAULT_TYPES = [
@@ -15,7 +16,9 @@ const tidyUpper = (value: unknown) => tidy(value).toUpperCase();
 
 const itemSchema = new mongoose.Schema(
   {
-    // Permanent, human-readable ID such as GA-00001. Set by services/ids.service.ts.
+    // Which stockroom it belongs to (config/sections.ts). Never changes.
+    section: { type: String, enum: SECTIONS, required: true },
+    // Permanent, human-readable ID such as GA-00001 or OS-00001. Set by services/ids.service.ts.
     itemId: { type: String, required: true },
     // The item's name, e.g. "GY Totebag (125 years) Dark Blue" (ITEM CODE in the workbook).
     name: { type: String, required: true, maxlength: 120, set: tidy },
@@ -56,11 +59,12 @@ itemSchema.virtual('available').get(function available() {
   return this.balance - this.pending;
 });
 
-// One item = name + type + box, ignoring case (the old workbook's key). The same name can be in
-// two boxes, e.g. a batch kept apart.
-itemSchema.index({ name: 1, typeDesign: 1, boxNo: 1 }, { unique: true, collation: { locale: 'en', strength: 2 } });
+// One item = name + type + box within a section, ignoring case (the old workbook's key). The same
+// name can be in two boxes, e.g. a batch kept apart. (scripts/migrate-sections.ts drops the older
+// index without section.)
+itemSchema.index({ section: 1, name: 1, typeDesign: 1, boxNo: 1 }, { unique: true, collation: { locale: 'en', strength: 2 } });
 itemSchema.index({ itemId: 1 }, { unique: true });
-itemSchema.index({ archivedAt: 1, lastTransactionDate: -1 });
+itemSchema.index({ section: 1, archivedAt: 1, lastTransactionDate: -1 });
 
 const ACTIVE = { archivedAt: null };
 

@@ -4,6 +4,7 @@ import Item from '../models/Item';
 import Transaction from '../models/Transaction';
 import Release from '../models/Release';
 import { walkLedger } from './stock.service';
+import { SECTION_LABELS, type Section } from '../config/sections';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
@@ -22,10 +23,10 @@ const byTypeThenName = (a: ItemInfo, b: ItemInfo) => collator.compare(a.typeDesi
 
 // Summary: every active item's balance at the end of `asOf`, and its last entry up to then.
 // (What the old workbook's Summary Report gave.)
-export async function summaryRows(asOf: Date) {
+export async function summaryRows(section: Section, asOf: Date) {
   const [items, entries] = await Promise.all([
-    Item.find(Item.ACTIVE).select('itemId name typeDesign boxNo').lean<ItemInfo[]>(),
-    Transaction.find({ date: { $lte: asOf } }).sort({ item: 1, ...Transaction.LEDGER_ORDER }).select('item date type quantity countedQuantity').lean(),
+    Item.find({ ...Item.ACTIVE, section }).select('itemId name typeDesign boxNo').lean<ItemInfo[]>(),
+    Transaction.find({ section, date: { $lte: asOf } }).sort({ item: 1, ...Transaction.LEDGER_ORDER }).select('item date type quantity countedQuantity').lean(),
   ]);
   const ledgers = new Map<string, typeof entries>();
   for (const entry of entries) {
@@ -46,9 +47,9 @@ export async function summaryRows(asOf: Date) {
 // Movement: each item's IN, OUT and count changes from `from` to `to` (both days included), with
 // its balance before and after. Only items with an entry in the period. (The workbook's Daily
 // Transaction Report, for any period.)
-export async function movementRows(from: Date, to: Date) {
+export async function movementRows(section: Section, from: Date, to: Date) {
   const end = new Date(to.getTime() + DAY_MS);
-  const touched = await Transaction.distinct('item', { date: { $gte: from, $lt: end } });
+  const touched = await Transaction.distinct('item', { section, date: { $gte: from, $lt: end } });
   const [items, entries] = await Promise.all([
     Item.find({ _id: { $in: touched } }).select('itemId name typeDesign boxNo').lean<ItemInfo[]>(),
     Transaction.find({ item: { $in: touched }, date: { $lt: end } }).sort({ item: 1, ...Transaction.LEDGER_ORDER }).lean(),
@@ -76,8 +77,8 @@ export async function movementRows(from: Date, to: Date) {
 }
 
 // Released: one row per item on each approved release from `from` to `to`.
-export async function releasedRows(from: Date, to: Date) {
-  const releases = await Release.find({ status: 'approved', date: { $gte: from, $lt: new Date(to.getTime() + DAY_MS) } })
+export async function releasedRows(section: Section, from: Date, to: Date) {
+  const releases = await Release.find({ section, status: 'approved', date: { $gte: from, $lt: new Date(to.getTime() + DAY_MS) } })
     .sort({ date: 1, releaseNo: 1 })
     .populate<{ lines: { item: ItemInfo; quantity: number }[] }>('lines.item', 'itemId name typeDesign boxNo')
     .populate<{ createdBy: { name: string } | null; decidedBy: { name: string } | null }>([
@@ -127,26 +128,26 @@ const itemColumns: Partial<ExcelJS.Column>[] = [
 ];
 const itemCells = (item: ItemInfo) => ({ itemId: item.itemId, name: item.name, typeDesign: item.typeDesign, boxNo: item.boxNo });
 
-export async function summaryWorkbook(asOf: Date) {
-  const rows = await summaryRows(asOf);
+export async function summaryWorkbook(section: Section, asOf: Date) {
+  const rows = await summaryRows(section, asOf);
   const workbook = new ExcelJS.Workbook();
   sheet(
     workbook,
     'Summary',
-    `Giveaways — ending balance as of ${dayText(asOf)}`,
+    `${SECTION_LABELS[section]} — ending balance as of ${dayText(asOf)}`,
     [...itemColumns, { header: 'ENDING BALANCE', key: 'balance', width: 16 }, { header: 'LAST ENTRY', key: 'last', width: 14 }],
     rows.map((r) => ({ ...itemCells(r.item), balance: r.balance, last: dayText(r.lastEntryDate) })),
   );
   return workbook;
 }
 
-export async function movementWorkbook(from: Date, to: Date) {
-  const rows = await movementRows(from, to);
+export async function movementWorkbook(section: Section, from: Date, to: Date) {
+  const rows = await movementRows(section, from, to);
   const workbook = new ExcelJS.Workbook();
   sheet(
     workbook,
     'Movement',
-    `Giveaways — stock movement ${dayText(from)} to ${dayText(to)}`,
+    `${SECTION_LABELS[section]} — stock movement ${dayText(from)} to ${dayText(to)}`,
     [
       ...itemColumns,
       { header: 'OPENING', key: 'opening', width: 11 },
@@ -160,13 +161,13 @@ export async function movementWorkbook(from: Date, to: Date) {
   return workbook;
 }
 
-export async function releasedWorkbook(from: Date, to: Date) {
-  const rows = await releasedRows(from, to);
+export async function releasedWorkbook(section: Section, from: Date, to: Date) {
+  const rows = await releasedRows(section, from, to);
   const workbook = new ExcelJS.Workbook();
   sheet(
     workbook,
     'Released',
-    `Giveaways released ${dayText(from)} to ${dayText(to)}`,
+    `${SECTION_LABELS[section]} released ${dayText(from)} to ${dayText(to)}`,
     [
       { header: 'RELEASE NO.', key: 'releaseNo', width: 13 },
       { header: 'DATE', key: 'date', width: 12 },

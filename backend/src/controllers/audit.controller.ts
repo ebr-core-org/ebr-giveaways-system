@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import AuditLog from '../models/AuditLog';
 import HttpError from '../utils/httpError';
 import { parseDay, allWordsFilter, parsePage } from '../utils/parse';
+import { isSection } from '../config/sections';
 
 const { ACTIONS } = AuditLog;
 
@@ -16,7 +17,7 @@ const TYPES: { value: string; label: string; actions: readonly string[] }[] = [
 ];
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-// GET /api/audit?type=&from=&to=&search=&page=&limit= — the manager's Activity page.
+// GET /api/audit?type=&section=&from=&to=&search=&page=&limit= — the manager's Activity page.
 export async function listAuditLog(req: Request, res: Response) {
   const { page, limit, skip } = parsePage(req.query, { defaultLimit: 50, maxLimit: 100 });
   const filter: Record<string, any> = {};
@@ -24,6 +25,10 @@ export async function listAuditLog(req: Request, res: Response) {
     const type = TYPES.find((t) => t.value === req.query.type);
     if (!type) throw new HttpError(400, `Unknown activity type: ${req.query.type}`);
     filter.action = { $in: type.actions };
+  }
+  if (req.query.section) {
+    if (!isSection(req.query.section)) throw new HttpError(400, `Unknown section: ${req.query.section}`);
+    filter.section = req.query.section;
   }
   if (req.query.from || req.query.to) {
     filter.at = {};

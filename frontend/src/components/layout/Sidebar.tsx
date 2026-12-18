@@ -31,6 +31,7 @@ const LINKS: SidebarLink[] = [
   { to: '/reports', label: 'Reports', icon: 'reports' },
   { to: '/activity', label: 'Activity', icon: 'activity', adminOnly: true },
   { to: '/users', label: 'Users', icon: 'users', adminOnly: true },
+  { to: '/import', label: 'Import', icon: 'import', adminOnly: true },
 ]
 
 // Shows icons only, and expands over the page on hover or keyboard focus.

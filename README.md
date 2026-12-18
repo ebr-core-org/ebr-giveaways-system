@@ -69,19 +69,35 @@ npm run migrate:sections -- --apply    # save
 
 ## Bring over the old workbook
 
-`backend/scripts/import-workbook.ts` reads the workbook's Inventory sheet and saves its items,
-every IN as stock received, and every OUT as an approved release (one per recipient per day). It
-only runs into an **empty** database, saves everything in one transaction, and refuses to save
-unless every item's balance equals the workbook's last ENDING BALANCE.
+The manager's **Import** page (sidebar) reads a workbook's Inventory sheet (the
+`EBR_Inventory_Giveaways.xlsm` layout) and saves its items, every IN as stock received, and every
+OUT as an approved release (one per recipient per day), into the section that is open. **Check
+file** shows what it holds and saves nothing; **Import** saves it all in one transaction. It only
+goes into an **empty** section and refuses to save unless every item's balance equals the
+workbook's last ENDING BALANCE. Pick who the releases are recorded as filed by; the manager is the
+approver.
+
+The same from the command line (`backend/src/services/import.service.ts` does the work for both):
 
 ```bash
 cd backend
-npm run import:workbook -- /path/to/EBR_Inventory_Giveaways.xlsm --as <manager username>           # dry run: report only
-npm run import:workbook -- /path/to/EBR_Inventory_Giveaways.xlsm --as <manager username> --apply   # save
-npm run import:workbook -- /path/to/EBR_Inventory_Giveaways.xlsm --as <manager username> --filed-by <username> --apply   # releases filed by that account
+npm run import:workbook -- /path/to/workbook.xlsm --as <manager username>                                   # dry run: report only
+npm run import:workbook -- /path/to/workbook.xlsm --as <manager username> --section office --filed-by <username> --apply   # save
 ```
 
-Always do the dry run first. Workbooks are git-ignored: they hold real names.
+### Clear test data before the real import
+
+The app has no wipe button on purpose. Clear a section from the command line (dry run first, and
+check the database name it prints). It deletes the section's items, releases and stock entries and
+restarts its numbers; accounts and the Activity log stay.
+
+```bash
+cd backend
+npm run wipe:section -- --section giveaways            # dry run: counts only
+npm run wipe:section -- --section giveaways --apply    # delete (no undo)
+```
+
+Workbooks are git-ignored: they hold real names.
 
 ## Deploy (Render)
 

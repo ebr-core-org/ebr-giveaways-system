@@ -12,6 +12,7 @@ import StockPage from './features/stock/StockPage'
 import ReportsPage from './features/reports/ReportsPage'
 import UsersPage from './features/users/UsersPage'
 import ActivityPage from './features/activity/ActivityPage'
+import ImportPage from './features/import/ImportPage'
 
 export default function App() {
   return (
@@ -31,6 +32,7 @@ export default function App() {
                 <Route element={<AdminRoute />}>
                   <Route path="/users" element={<UsersPage />} />
                   <Route path="/activity" element={<ActivityPage />} />
+                  <Route path="/import" element={<ImportPage />} />
                 </Route>
               </Route>
             </Route>

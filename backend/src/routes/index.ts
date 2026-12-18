@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import express, { Router } from 'express';
 import { login, logout, me } from '../controllers/auth.controller';
 import { listUsers, createUser, updateUser, resetPassword, unlockUser } from '../controllers/users.controller';
 import { listItems, itemFacets, getItem, createItem, updateItem, archiveItem, restoreItem } from '../controllers/items.controller';
@@ -16,6 +16,7 @@ import { summary, movement, released } from '../controllers/reports.controller';
 import { getDashboard } from '../controllers/dashboard.controller';
 import { listAuditLog } from '../controllers/audit.controller';
 import { getHealth } from '../controllers/health.controller';
+import { importFile } from '../controllers/import.controller';
 import { requireAuth, requireAdmin } from '../middleware/auth';
 
 // Every API route in one place. Signed in: requireAuth. Manager only: requireAdmin.
@@ -60,5 +61,7 @@ api.get('/reports/released', requireAuth, released);
 
 api.get('/dashboard', requireAuth, getDashboard);
 api.get('/audit', requireAuth, requireAdmin, listAuditLog);
+// The workbook arrives as the raw request body (no form encoding), up to 20 MB.
+api.post('/import', requireAuth, requireAdmin, express.raw({ type: () => true, limit: '20mb' }), importFile);
 
 export = api;

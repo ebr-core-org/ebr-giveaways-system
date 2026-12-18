@@ -109,6 +109,31 @@ export const users = {
   unlock: (id: string) => api.post<{ unlocked: boolean }>(`/users/${id}/unlock`).then((r) => r.data.unlocked),
 }
 
+// The workbook import's report (backend/src/services/import.service.ts).
+export interface ImportReport {
+  section: string
+  items: number
+  stockIns: number
+  releases: number
+  piecesOut: number
+  fixes: string[]
+  problems: string[]
+  mismatches: string[]
+  suffixed: number
+  itemIds: { first: string; last: string } | null
+  releaseNos: { first: string; last: string } | null
+  saved: boolean
+}
+
+// Sends the file as the request body. apply: false only checks it.
+export const importWorkbook = (file: File, { filedBy, apply }: { filedBy: string; apply: boolean }) =>
+  api
+    .post<{ report: ImportReport }>('/import', file, {
+      params: cleanParams({ filedBy, apply: apply ? '1' : '' }),
+      headers: { 'Content-Type': 'application/octet-stream' },
+    })
+    .then((r) => r.data.report)
+
 export const audit = (query: { type?: string; section?: string; from?: string; to?: string; search?: string; page?: number }) =>
   api
     .get<{ entries: AuditEntry[]; types: { value: string; label: string }[]; page: number; total: number; totalPages: number }>('/audit', { params: cleanParams(query) })

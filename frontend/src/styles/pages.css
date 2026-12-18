@@ -451,3 +451,21 @@
   width: 18px;
   height: 18px;
 }
+
+/* Import page (features/import/ImportPage.tsx). */
+.import-form,
+.import-report {
+  max-width: 720px;
+  margin-bottom: var(--space-5);
+}
+
+.import-notes {
+  display: grid;
+  gap: var(--space-1);
+  padding-left: var(--space-5);
+  margin: 0 0 var(--space-3);
+}
+
+.import-actions {
+  margin-bottom: var(--space-6);
+}

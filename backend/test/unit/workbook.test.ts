@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import { describe, it, expect } from 'vitest';
 
 const require = createRequire(import.meta.url);
-const { planImport, parseWorkbookDate, splitCustomer } = require('../../scripts/lib/workbook') as typeof import('../../scripts/lib/workbook');
+const { planImport, parseWorkbookDate, splitCustomer } = require('../../src/services/workbook') as typeof import('../../src/services/workbook');
 
 const row = (n: number, values: Partial<Record<'name' | 'box' | 'type' | 'date' | 'customer' | 'txn' | 'quantity' | 'ending', string>>) => ({
   row: n,

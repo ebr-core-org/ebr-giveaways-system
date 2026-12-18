@@ -23,6 +23,7 @@ const ACTIONS = [
   'release.cancel',
   'release.void',
   'report.export',
+  'import.workbook',
 ] as const;
 
 const TARGET_TYPES = ['item', 'user', 'transaction', 'release'] as const;

@@ -1,5 +1,5 @@
 // Reads the old EBR_Inventory_Giveaways.xlsm ledger into items, stock-in entries and releases,
-// for scripts/import-workbook.ts. Pure: no database, so it's unit-tested (test/unit/workbook.test.ts).
+// for services/import.service.ts. Pure: no database, so it's unit-tested (test/unit/workbook.test.ts).
 
 // One row of the workbook's Inventory sheet (columns A–H), as text.
 export interface WorkbookRow {

@@ -13,6 +13,7 @@ const TYPES: { value: string; label: string; actions: readonly string[] }[] = [
   { value: 'stock', label: 'Stock in and counts', actions: ACTIONS.filter((a) => a.startsWith('stock.')) },
   { value: 'release', label: 'Releases', actions: ACTIONS.filter((a) => a.startsWith('release.')) },
   { value: 'report', label: 'Reports', actions: ['report.export'] },
+  { value: 'import', label: 'Imports', actions: ['import.workbook'] },
   { value: 'user', label: 'Users', actions: ACTIONS.filter((a) => a.startsWith('user.')) },
 ];
 const DAY_MS = 24 * 60 * 60 * 1000;

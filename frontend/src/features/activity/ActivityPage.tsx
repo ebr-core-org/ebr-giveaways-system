@@ -28,6 +28,7 @@ const ACTION_LABELS: Record<string, string> = {
   'release.cancel': 'Cancelled release',
   'release.void': 'Voided release',
   'report.export': 'Downloaded report',
+  'import.workbook': 'Imported workbook',
 }
 
 const timeFormat = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' })
@@ -40,6 +41,7 @@ function summary(entry: AuditEntry) {
   if (d.quantity) return `${d.quantity} pcs${d.source ? ` from ${d.source}` : ''}`
   if (d.countedQuantity !== undefined) return `Counted ${d.countedQuantity}`
   if (d.report) return String(d.report)
+  if (entry.action === 'import.workbook') return `${d.items} items, ${d.stockIns} stock-in entries, ${d.releases} releases; filed by ${d.filedBy}`
   return ''
 }
 

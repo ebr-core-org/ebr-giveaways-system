@@ -7,7 +7,7 @@
 //   npm run import:workbook -- <path to .xlsm> --as <manager username> --apply    (saves)
 //
 // Saves only into an empty database (no items yet), all in one transaction. It uses MONGO_URI and
-// MONGO_DB_NAME from backend/.env: run it against staging first.
+// MONGO_DB_NAME from backend/.env: always do the dry run first.
 import ExcelJS from 'exceljs';
 import mongoose from 'mongoose';
 import connectDB from '../src/config/db';

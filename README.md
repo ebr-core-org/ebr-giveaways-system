@@ -32,7 +32,7 @@ Needs Node 22 and a MongoDB **replica set** (saves use transactions): MongoDB At
 
 ```bash
 cd backend
-cp .env.example .env        # set MONGO_URI, JWT_SECRET, SEED_ADMIN_* (local dev uses ebr_giveaways_staging)
+cp .env.example .env        # set MONGO_URI, JWT_SECRET, SEED_ADMIN_*
 npm install
 npm run seed:admin          # the first manager account
 npm run dev                 # API on http://localhost:5000/api
@@ -51,7 +51,7 @@ cd backend && npm test      # unit + API tests on a throwaway in-memory MongoDB 
 cd frontend && npm test     # components, in a simulated browser
 ```
 
-CI runs both, plus type checks, lint and the production build, on every PR to `staging` and `main`.
+CI runs both, plus type checks, lint and the production build, on every PR to `main` and every push to `main`.
 
 ## Bring over the old workbook
 
@@ -66,7 +66,7 @@ npm run import:workbook -- /path/to/EBR_Inventory_Giveaways.xlsm --as <manager u
 npm run import:workbook -- /path/to/EBR_Inventory_Giveaways.xlsm --as <manager username> --apply   # save
 ```
 
-Always run it against staging first. Workbooks are git-ignored: they hold real names.
+Always do the dry run first. Workbooks are git-ignored: they hold real names.
 
 ## Deploy (Render)
 
@@ -84,5 +84,4 @@ Then run `npm run seed:admin` once against the production database for the manag
 
 ## Branches
 
-`feature/*` → PR into `staging` → PR from `staging` into `main` (enforced by CI). Merge staging into
-main with a merge commit, never a squash.
+`feature/*` → PR into `main`. CI runs the tests on every PR and every push to `main`.

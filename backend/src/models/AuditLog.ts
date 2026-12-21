@@ -56,6 +56,11 @@ const auditLogSchema = new mongoose.Schema(
     details: mongoose.Schema.Types.Mixed,
     // The section the item, stock, release or report action was in. Empty for logins and users.
     section: { type: String, enum: SECTIONS },
+    // Whose stock it was, with their name at the time. Empty where section is.
+    owner: {
+      user: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+      name: String,
+    },
     ip: String,
     userAgent: String,
   },

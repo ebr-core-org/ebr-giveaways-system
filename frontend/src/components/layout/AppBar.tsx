@@ -36,7 +36,7 @@ interface AppBarProps {
 
 export default function AppBar({ isNavOpen = false, onMenuClick, onNavigate }: AppBarProps) {
   const { user: currentUser, logout } = useAuth()
-  const { section } = useSection()
+  const { section, otherOwner } = useSection()
   // Only rendered inside <ProtectedRoute>, so someone is logged in.
   const user = currentUser!
   const [isLoggingOut, setIsLoggingOut] = useState(false)
@@ -75,8 +75,11 @@ export default function AppBar({ isNavOpen = false, onMenuClick, onNavigate }: A
         </button>
         <Link to="/" className="app-bar-brand" onClick={onNavigate}>
           <Logo size="sm" />
-          {/* "EBR Giveaways" or "EBR Office Supplies": the section the pages show. */}
-          <span>EBR {sectionLabel(section)}</span>
+          {/* "EBR Giveaways", or "EBR Giveaways · Maria Cruz" when the manager has someone's stock open. */}
+          <span>
+            EBR {sectionLabel(section)}
+            {otherOwner && ` · ${otherOwner.name}`}
+          </span>
         </Link>
       </div>
 

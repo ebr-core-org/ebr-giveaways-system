@@ -4,6 +4,7 @@ import connectDB from './src/config/db';
 import { appVersion, port } from './src/config/env';
 import logger from './src/config/logger';
 import { syncAuditRetention } from './src/services/audit.service';
+import { dropOldItemIndexes } from './src/services/indexes.service';
 
 async function start() {
   try {
@@ -16,6 +17,8 @@ async function start() {
   if (mongoose.connection.readyState === 1) {
     const retention = await syncAuditRetention().catch((err) => logger.error({ err }, 'Could not update how long activity is kept'));
     if (retention) logger.info(`Activity log now keeps entries ${Math.round(retention.to / 86400)} days`);
+    const dropped = await dropOldItemIndexes().catch((err) => logger.error({ err }, 'Could not drop the old item indexes'));
+    if (dropped?.length) logger.info(`Dropped old item indexes: ${dropped.join(', ')}`);
   }
 
   app.listen(port, () => logger.info(`Giveaways API ${appVersion} running at http://localhost:${port}/api`));

@@ -13,7 +13,7 @@ beforeEach(() => db.clearDb());
 describe('reports', () => {
   it('summary as of a date, movement and released', async () => {
     const manager = await createUser({ role: 'admin', name: 'Manager' });
-    const item = await createItem({ name: 'GY Jacket Black', typeDesign: 'JACKET', boxNo: '47' });
+    const item = await createItem(manager, { name: 'GY Jacket Black', typeDesign: 'JACKET', boxNo: '47' });
     await as(manager).post('/api/stock/receive', { date: '2026-12-01', lines: [{ item: item.id, quantity: 10 }] });
     await as(manager).post('/api/releases', {
       date: '2026-12-15',

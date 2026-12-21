@@ -10,12 +10,20 @@ export interface User {
   userId: string
   name: string
   role: Role
-  // Where an encoder works. The manager sees every section.
-  section?: Section
   isActive: boolean
   lastLoginAt?: string | null
   createdAt?: string
   lockedUntil?: string | null
+}
+
+// A user whose stock the manager can open, with the requests waiting in each section.
+export interface Owner {
+  _id: string
+  userId: string
+  name: string
+  role: Role
+  isActive: boolean
+  pending: Record<Section, number>
 }
 
 export interface UserRef {
@@ -107,5 +115,6 @@ export interface AuditEntry {
   changes?: Record<string, { from: unknown; to: unknown }>
   details?: Record<string, unknown>
   section?: Section
+  owner?: { user?: string; name?: string }
   ip?: string
 }

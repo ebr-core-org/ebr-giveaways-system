@@ -51,7 +51,7 @@ export default function ReleasesPage() {
         <header className="page-header">
           <div>
             <h1>Releases</h1>
-            <p>{isAdmin ? 'Approve requests, or release giveaways directly.' : 'Request giveaways; the manager approves them before they go out.'}</p>
+            <p>{isAdmin ? 'Approve requests, or release items directly.' : 'Request items; the manager approves them before they go out.'}</p>
           </div>
           <div className="page-actions">
             <Button onClick={() => set({ new: '1', open: null }, { keepPage: true })}>{isAdmin ? 'New release' : 'New request'}</Button>

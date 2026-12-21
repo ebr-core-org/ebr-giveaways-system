@@ -1,4 +1,4 @@
-// Brings an old stock workbook (the layout of EBR_Inventory_Giveaways.xlsm) into one section: its
+// Brings an old stock workbook (the layout of EBR_Inventory_Giveaways.xlsm) into one user's section: its
 // items, every IN as a stock-in entry, and every OUT as an approved release (one per recipient per
 // day). Balances are worked out again from the ledger and must match the workbook's last ENDING
 // BALANCE for every item, or nothing is saved. Used by the manager's Import page
@@ -14,6 +14,7 @@ import { counterName, formatId, type Series } from './ids.service';
 import { recalculateItem } from './stock.service';
 import { planImport, type WorkbookRow } from './workbook';
 import { SECTION_LABELS, type Section } from '../config/sections';
+import type { Scope } from '../middleware/auth';
 
 const IMPORT_NOTE = 'Imported from the old workbook';
 // Thrown inside the transaction to undo a check (dry run) or a failed balance check.
@@ -71,7 +72,9 @@ export interface ImportReport {
 
 interface ImportOptions {
   rows: WorkbookRow[];
-  section: Section;
+  // Whose stock and which section it goes into, and their name for messages.
+  scope: Scope;
+  ownerName: string;
   // The manager approving the imported releases, and who they're recorded as filed by.
   approver: { _id: mongoose.Types.ObjectId };
   filer: { _id: mongoose.Types.ObjectId };
@@ -94,11 +97,12 @@ async function reserve(series: Series, section: Section, count: number, session:
 
 const range = (ids: string[]) => (ids.length ? { first: ids[0], last: ids.at(-1)! } : null);
 
-// Only into a section with no items and no releases yet: clear test data first
+// Only into a user's section with no items and no releases yet: clear test data first
 // (scripts/wipe-section.ts).
-export async function importWorkbook({ rows, section, approver, filer, apply }: ImportOptions): Promise<ImportReport> {
-  if ((await Item.exists({ section })) || (await Release.exists({ section }))) {
-    throw new HttpError(409, `${SECTION_LABELS[section]} already has items or releases. The import only goes into an empty section.`);
+export async function importWorkbook({ rows, scope, ownerName, approver, filer, apply }: ImportOptions): Promise<ImportReport> {
+  const { section } = scope;
+  if ((await Item.exists({ ...scope })) || (await Release.exists({ ...scope }))) {
+    throw new HttpError(409, `${SECTION_LABELS[section]} of ${ownerName} already has items or releases. The import only goes into an empty section.`);
   }
 
   const plan = planImport(rows);
@@ -127,7 +131,7 @@ export async function importWorkbook({ rows, section, approver, filer, apply }: 
       report.releaseNos = range(releaseNos);
 
       const created = await Item.create(
-        plan.items.map((item, i) => ({ section, itemId: itemIds[i], name: item.name, typeDesign: item.typeDesign, boxNo: item.boxNo, notes: IMPORT_NOTE, createdBy: approver._id })),
+        plan.items.map((item, i) => ({ ...scope, itemId: itemIds[i], name: item.name, typeDesign: item.typeDesign, boxNo: item.boxNo, notes: IMPORT_NOTE, createdBy: approver._id })),
         { session, ordered: true },
       );
       const idByKey = new Map(plan.items.map((item, i) => [item.key, created[i]._id]));
@@ -135,14 +139,14 @@ export async function importWorkbook({ rows, section, approver, filer, apply }: 
       // Workbook order within a day: entries are saved by row number, so _id keeps it.
       const entries: { row: number; doc: Record<string, unknown> }[] = plan.ins.map((e) => ({
         row: e.row,
-        doc: { item: idByKey.get(e.key), section, date: e.date, type: 'IN', quantity: e.quantity, source: e.source, notes: IMPORT_NOTE, importedRow: e.row, createdBy: approver._id },
+        doc: { item: idByKey.get(e.key), ...scope, date: e.date, type: 'IN', quantity: e.quantity, source: e.source, notes: IMPORT_NOTE, importedRow: e.row, createdBy: approver._id },
       }));
       // One approval time for the whole import: the moment it was saved.
       const decidedAt = new Date();
       const savedReleases = await Release.create(
         plan.releases.map((r, i) => ({
           releaseNo: releaseNos[i],
-          section,
+          ...scope,
           status: 'approved' as const,
           date: r.date,
           recipient: r.recipient,
@@ -162,7 +166,7 @@ export async function importWorkbook({ rows, section, approver, filer, apply }: 
         plan.releases[i].lines.forEach((line, j) =>
           entries.push({
             row: line.row,
-            doc: { item: release.lines[j].item, section, date: release.date, type: 'OUT', quantity: line.quantity, release: release._id, notes: release.notes, importedRow: line.row, createdBy: approver._id },
+            doc: { item: release.lines[j].item, ...scope, date: release.date, type: 'OUT', quantity: line.quantity, release: release._id, notes: release.notes, importedRow: line.row, createdBy: approver._id },
           }),
         ),
       );

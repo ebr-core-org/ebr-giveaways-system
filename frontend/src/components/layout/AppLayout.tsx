@@ -15,7 +15,7 @@ export default function AppLayout() {
 }
 
 function Layout() {
-  const { section } = useSection()
+  const { section, ownerId } = useSection()
   // Phones: the sidebar is a drawer, opened from the app bar's menu button.
   const [isNavOpen, setIsNavOpen] = useState(false)
   const closeNav = useCallback(() => setIsNavOpen(false), [])
@@ -26,8 +26,8 @@ function Layout() {
       <div className="app-body">
         <Sidebar isOpen={isNavOpen} onClose={closeNav} />
         <main className="app-content">
-          {/* A new section starts each page afresh, so nothing from the other section stays on screen. */}
-          <Outlet key={section} />
+          {/* Another section or user starts each page afresh, so nothing from the last one stays on screen. */}
+          <Outlet key={`${ownerId}:${section}`} />
         </main>
       </div>
     </div>

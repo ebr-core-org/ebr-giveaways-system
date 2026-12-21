@@ -9,10 +9,13 @@ inventory system's.
 
 ## How it works
 
-- **Two sections: Giveaways and Office Supplies.** Same screens and process, separate items,
-  releases, stock entries and reports. Each encoder works in the one section on their account; the
-  manager sees both and switches in the sidebar. Item IDs are GA-00001 in Giveaways and OS-00001
-  in Office Supplies; release numbers (REL-00001) are one series for both.
+- **Every user has their own Giveaways and Office Supplies.** Same screens and process, but each
+  user's items, releases, stock entries and reports are theirs alone, in two separate sections.
+  Users switch between their two sections in the sidebar and never see another user's stock. The
+  manager can open anyone's from the same place, where each one shows how many requests are
+  waiting for approval. Two users can have the same item (each with their own quantity).
+- Item IDs are GA-00001 in Giveaways and OS-00001 in Office Supplies; release numbers are
+  REL-00001. All users share these series, so a number only ever means one item or release.
 - **Items** have an item ID, a name, a type and a box / plastic number.
 - **Stock** is a ledger: *received* (IN), *released* (OUT) and *counts* (a physical count sets the
   balance). Balances are always recalculated from the whole ledger, so a back-dated or rolled-back
@@ -67,34 +70,47 @@ npm run migrate:sections               # dry run: report only
 npm run migrate:sections -- --apply    # save
 ```
 
+## Owners on an existing database
+
+Data saved before each user had their own stock has no owner, so nobody sees it. Either clear it
+(below, `--user all`), or give each section's data to a user (dry run first):
+
+```bash
+cd backend
+npm run migrate:owners -- --giveaways <username> --office <username>            # dry run: report only
+npm run migrate:owners -- --giveaways <username> --office <username> --apply    # save
+```
+
 ## Bring over the old workbook
 
 The manager's **Import** page (sidebar) reads a workbook's Inventory sheet (the
 `EBR_Inventory_Giveaways.xlsm` layout) and saves its items, every IN as stock received, and every
-OUT as an approved release (one per recipient per day), into the section that is open. **Check
+OUT as an approved release (one per recipient per day), into the user's section that is open in
+the sidebar: open the right user and section first, then import that user's file. **Check
 file** shows what it holds and saves nothing; **Import** saves it all in one transaction. It only
 goes into an **empty** section and refuses to save unless every item's balance equals the
-workbook's last ENDING BALANCE. Pick who the releases are recorded as filed by; the manager is the
-approver.
+workbook's last ENDING BALANCE. The releases are recorded as filed by that user unless you pick
+someone else; the manager is the approver.
 
 The same from the command line (`backend/src/services/import.service.ts` does the work for both):
 
 ```bash
 cd backend
-npm run import:workbook -- /path/to/workbook.xlsm --as <manager username>                                   # dry run: report only
-npm run import:workbook -- /path/to/workbook.xlsm --as <manager username> --section office --filed-by <username> --apply   # save
+npm run import:workbook -- /path/to/workbook.xlsm --as <manager username> --user <username>   # dry run: report only
+npm run import:workbook -- /path/to/workbook.xlsm --as <manager username> --user <username> --section office --apply   # save
 ```
 
 ### Clear test data before the real import
 
 The app has no wipe button on purpose. Clear a section from the command line (dry run first, and
-check the database name it prints). It deletes the section's items, releases and stock entries and
-restarts its numbers; accounts and the Activity log stay.
+check the database name it prints), for one user or for everyone (`--user all`). It deletes the
+section's items, releases and stock entries, and restarts the numbers once nobody has any left;
+accounts and the Activity log stay.
 
 ```bash
 cd backend
-npm run wipe:section -- --section giveaways            # dry run: counts only
-npm run wipe:section -- --section giveaways --apply    # delete (no undo)
+npm run wipe:section -- --section giveaways --user all            # dry run: counts only
+npm run wipe:section -- --section giveaways --user all --apply    # delete (no undo); then the same for office
 ```
 
 Workbooks are git-ignored: they hold real names.

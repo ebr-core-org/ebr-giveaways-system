@@ -1,5 +1,5 @@
 // Puts the data from before sections existed (config/sections.ts) into Giveaways: items, releases
-// and stock entries without a section, and accounts without one. Also drops the old item index
+// and stock entries without a section. Run scripts/migrate-owners.ts after it. Also drops the old item index
 // (name + type + box across the whole database), so Office Supplies can have an item with the
 // same name as a giveaway. Safe to run again: it only touches what isn't done yet.
 //
@@ -10,7 +10,6 @@
 import mongoose from 'mongoose';
 import connectDB from '../src/config/db';
 import { mongoDbName } from '../src/config/env';
-import User from '../src/models/User';
 import Item from '../src/models/Item';
 import Transaction from '../src/models/Transaction';
 import Release from '../src/models/Release';
@@ -23,7 +22,7 @@ async function main() {
   await connectDB();
   console.log(`Database: ${mongoose.connection.host} / ${mongoDbName}`);
 
-  const models = { items: Item, releases: Release, 'stock entries': Transaction, users: User } as const;
+  const models = { items: Item, releases: Release, 'stock entries': Transaction } as const;
   for (const [name, model] of Object.entries(models)) {
     const count = await (model as typeof Item).countDocuments(missing);
     console.log(`  ${name} without a section: ${count}`);

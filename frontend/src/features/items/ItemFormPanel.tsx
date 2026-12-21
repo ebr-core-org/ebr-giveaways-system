@@ -7,6 +7,7 @@ import { items as itemsApi } from '../../api/endpoints'
 import { getErrorMessage } from '../../api/client'
 import type { Item } from '../../api/types'
 import { useAuth } from '../auth/useAuth'
+import { useSection } from '../section/useSection'
 import { todayInputValue } from '../../utils/format'
 
 // Add an item (with optional opening stock), or edit one (item given).
@@ -20,6 +21,7 @@ interface ItemFormPanelProps {
 
 export default function ItemFormPanel({ item, types, boxes, onClose, onSaved }: ItemFormPanelProps) {
   const { user } = useAuth()
+  const { section } = useSection()
   const isAdmin = user!.role === 'admin'
   const [name, setName] = useState(item?.name ?? '')
   const [typeDesign, setTypeDesign] = useState(item?.typeDesign ?? '')
@@ -59,7 +61,7 @@ export default function ItemFormPanel({ item, types, boxes, onClose, onSaved }: 
   return (
     <SidePanel
       title={item ? 'Edit item' : 'Add item'}
-      subtitle={item ? item.itemId : 'A new giveaway. It gets an item ID such as GA-00012.'}
+      subtitle={item ? item.itemId : `It gets an item ID such as ${section === 'office' ? 'OS' : 'GA'}-00012.`}
       onClose={onClose}
       as="form"
       bodyProps={{ onSubmit: handleSubmit, noValidate: true }}

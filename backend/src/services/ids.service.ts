@@ -2,7 +2,8 @@ import Counter from '../models/Counter';
 import type { Section } from '../config/sections';
 
 // Running numbers for items (GA-00001 in Giveaways, OS-00001 in Office Supplies) and releases
-// (REL-00001, one series for every section, so a number never names two releases). Numbers are
+// (REL-00001, one series for every section). Each series is shared by all users, so a number never
+// names two items or two releases. Numbers are
 // never handed out twice, even if the record is later removed or its save is rolled back.
 const ITEM_SERIES: Record<Section, { counter: string; prefix: string }> = {
   giveaways: { counter: 'itemId', prefix: 'GA' },

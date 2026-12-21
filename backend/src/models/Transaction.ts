@@ -10,7 +10,8 @@ const TYPES = ['IN', 'OUT', 'ADJUST'] as const;
 const transactionSchema = new mongoose.Schema(
   {
     item: { type: mongoose.Schema.Types.ObjectId, ref: 'Item', required: true },
-    // Its item's section (config/sections.ts), kept here so lists and reports filter without a join.
+    // Its item's owner and section, kept here so lists and reports filter without a join.
+    owner: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     section: { type: String, enum: SECTIONS, required: true },
     // Calendar day only, stored as UTC midnight.
     date: { type: Date, required: true },
@@ -52,7 +53,7 @@ const transactionSchema = new mongoose.Schema(
 
 // Ledger order for one item: by date, then by entry order.
 transactionSchema.index({ item: 1, date: 1, _id: 1 });
-transactionSchema.index({ section: 1, date: 1 });
+transactionSchema.index({ owner: 1, section: 1, date: 1 });
 transactionSchema.index({ release: 1 }, { sparse: true });
 
 export = Object.assign(mongoose.model('Transaction', transactionSchema), {

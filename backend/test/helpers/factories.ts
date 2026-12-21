@@ -21,12 +21,12 @@ export async function createUser(overrides: Record<string, unknown> = {}): Promi
   return User.create({ userId: `user${seq}`, name: `Test User ${seq}`, passwordHash: PASSWORD_HASH, role: 'encoder', ...overrides });
 }
 
-// A saved item with no stock (in Giveaways unless overrides say otherwise). Give it stock through
-// the API (receive), so the ledger is real.
-export async function createItem(overrides: Record<string, unknown> = {}) {
+// A saved item of `owner` with no stock (in Giveaways unless overrides say otherwise). Give it
+// stock through the API (receive), so the ledger is real.
+export async function createItem(owner: Pick<TestUser, '_id'>, overrides: Record<string, unknown> = {}) {
   seq += 1;
   const section = (overrides.section as Section | undefined) ?? 'giveaways';
-  return Item.create({ section, itemId: await nextId('item', section), name: `Test Cap ${seq}`, typeDesign: 'CAP', boxNo: '1', ...overrides });
+  return Item.create({ owner: owner._id, section, itemId: await nextId('item', section), name: `Test Cap ${seq}`, typeDesign: 'CAP', boxNo: '1', ...overrides });
 }
 
 // The Cookie header that signs `user` in.

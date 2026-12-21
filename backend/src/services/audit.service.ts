@@ -62,8 +62,11 @@ export async function record(
         target,
         changes,
         details,
-        // Logins and user changes aren't about one section's data.
-        ...(req.section && !action.startsWith('auth.') && !action.startsWith('user.') && { section: req.section }),
+        // Logins and user changes aren't about anyone's stock.
+        ...(req.section &&
+          req.owner &&
+          !action.startsWith('auth.') &&
+          !action.startsWith('user.') && { section: req.section, owner: { user: req.owner._id, name: req.owner.name } }),
         ip: req.ip,
         userAgent: String(req.get('User-Agent') ?? '').slice(0, 300),
       },

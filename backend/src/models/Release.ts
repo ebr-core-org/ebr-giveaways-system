@@ -31,7 +31,9 @@ const releaseSchema = new mongoose.Schema(
   {
     // Permanent, human-readable number such as REL-00001 (services/ids.service.ts).
     releaseNo: { type: String, required: true },
-    // Which stockroom it comes out of (config/sections.ts), the same as its items'.
+    // Whose stock it comes out of, and which section (config/sections.ts), the same as its items'.
+    // (createdBy is who filed it: the manager can file one from another user's stock.)
+    owner: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     section: { type: String, enum: SECTIONS, required: true },
     status: { type: String, enum: STATUSES, default: 'pending' },
     lines: {
@@ -65,8 +67,8 @@ const releaseSchema = new mongoose.Schema(
 );
 
 releaseSchema.index({ releaseNo: 1 }, { unique: true });
-releaseSchema.index({ section: 1, status: 1, createdAt: -1 });
+releaseSchema.index({ owner: 1, section: 1, status: 1, createdAt: -1 });
 releaseSchema.index({ 'lines.item': 1, status: 1 });
-releaseSchema.index({ section: 1, date: -1 });
+releaseSchema.index({ owner: 1, section: 1, date: -1 });
 
 export = Object.assign(mongoose.model('Release', releaseSchema), { REASONS, STATUSES, LINE_LIMIT });

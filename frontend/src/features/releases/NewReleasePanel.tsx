@@ -3,7 +3,7 @@ import SidePanel from '../../components/ui/SidePanel'
 import Button from '../../components/ui/Button'
 import TextField from '../../components/ui/TextField'
 import { SelectField, TextAreaField } from '../../components/ui/Fields'
-import ItemPicker from '../../components/ui/ItemPicker'
+import ItemAdder from '../../components/ui/ItemAdder'
 import { items as itemsApi, releases } from '../../api/endpoints'
 import { getErrorMessage } from '../../api/client'
 import type { Item, Release } from '../../api/types'
@@ -97,7 +97,6 @@ export default function NewReleasePanel({ itemId, onClose, onSaved }: { itemId?:
         <TextField label="Approved by" required value={approvedBy} onChange={(e) => setApprovedBy(e.target.value)} placeholder="Who said yes to this release" maxLength={80} />
         <TextAreaField label="Notes" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={300} />
 
-        <ItemPicker showStock exclude={lines.map((l) => l.item._id)} onPick={(item) => setLines((all) => [...all, { item, quantity: '1' }])} />
         <div className="lines">
           {lines.map((line, i) => (
             <div className="line" key={line.item._id}>
@@ -122,6 +121,7 @@ export default function NewReleasePanel({ itemId, onClose, onSaved }: { itemId?:
             </div>
           ))}
         </div>
+        <ItemAdder showStock added={lines.map((l) => l.item._id)} onPick={(item) => setLines((all) => [...all, { item, quantity: '1' }])} />
       </div>
     </SidePanel>
   )

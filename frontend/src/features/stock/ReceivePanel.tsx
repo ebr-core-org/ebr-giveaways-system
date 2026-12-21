@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import SidePanel from '../../components/ui/SidePanel'
 import Button from '../../components/ui/Button'
 import TextField from '../../components/ui/TextField'
-import ItemPicker from '../../components/ui/ItemPicker'
+import ItemAdder from '../../components/ui/ItemAdder'
 import { stock } from '../../api/endpoints'
 import { getErrorMessage } from '../../api/client'
 import type { Item, ItemRef } from '../../api/types'
@@ -13,7 +13,8 @@ interface Line {
   quantity: string
 }
 
-// Stock that came in: one or more items, saved together as IN entries.
+// Stock that came in: one or more items under one date, source and BRR no., saved together as IN
+// entries.
 export default function ReceivePanel({ initialItem, onClose, onSaved }: { initialItem?: Item; onClose: () => void; onSaved: () => void }) {
   const [date, setDate] = useState(todayInputValue())
   const [source, setSource] = useState('')
@@ -48,7 +49,7 @@ export default function ReceivePanel({ initialItem, onClose, onSaved }: { initia
   return (
     <SidePanel
       title="Receive stock"
-      subtitle="Stock that came in. Each item's balance goes up."
+      subtitle="Stock that came in. Add every item that came with the same BRR."
       onClose={onClose}
       as="form"
       bodyProps={{ onSubmit: handleSubmit, noValidate: true }}
@@ -72,7 +73,6 @@ export default function ReceivePanel({ initialItem, onClose, onSaved }: { initia
         </div>
         <TextField label="BRR no." value={refNo} onChange={(e) => setRefNo(e.target.value)} placeholder="Optional, e.g. BRR#46980" maxLength={40} />
         <TextField label="Notes" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={300} />
-        <ItemPicker label="Add an item" autoFocus={!initialItem} exclude={lines.map((l) => l.item._id)} onPick={(item) => setLines((all) => [...all, { item, quantity: '' }])} />
         <div className="lines">
           {lines.map((line, i) => (
             <div className="line" key={line.item._id}>
@@ -97,6 +97,14 @@ export default function ReceivePanel({ initialItem, onClose, onSaved }: { initia
             </div>
           ))}
         </div>
+        <ItemAdder
+          autoFocus={!done}
+          added={lines.map((l) => l.item._id)}
+          onPick={(item) => {
+            setLines((all) => [...all, { item, quantity: '' }])
+            setDone('')
+          }}
+        />
       </div>
     </SidePanel>
   )

@@ -25,6 +25,12 @@ export default function ItemPicker({ label = 'Add an item', onPick, showStock = 
   const id = useId()
   useClickOutside(ref, isOpen, () => setIsOpen(false))
 
+  // Low in a panel, the results would open below the visible part: scroll to them.
+  const listRef = useRef<HTMLUListElement>(null)
+  useEffect(() => {
+    if (isOpen) listRef.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [isOpen, results])
+
   useEffect(() => {
     const search = text.trim()
     if (!search) return
@@ -94,7 +100,7 @@ export default function ItemPicker({ label = 'Add an item', onPick, showStock = 
         }}
       />
       {isOpen && (
-        <ul id={`${id}-list`} className="item-picker-list" role="listbox">
+        <ul ref={listRef} id={`${id}-list`} className="item-picker-list" role="listbox">
           {results.length === 0 && <li className="item-picker-empty">No items match.</li>}
           {results.map((item, i) => (
             <li

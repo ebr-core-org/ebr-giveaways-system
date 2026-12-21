@@ -1,5 +1,5 @@
 import api, { cleanParams } from './client'
-import type { AuditEntry, Entry, Item, Release, User } from './types'
+import type { AuditEntry, Entry, Item, Owner, Release, User } from './types'
 
 // Every API call the screens make, in one place.
 
@@ -99,10 +99,13 @@ export const reports = {
     api.get<Blob>(`/reports/${kind}`, { params: { ...params, format: 'xlsx' }, responseType: 'blob' }),
 }
 
+// Whose stock the manager can open.
+export const listOwners = () => api.get<{ owners: Owner[] }>('/owners').then((r) => r.data.owners)
+
 export const users = {
   list: () => api.get<{ users: User[] }>('/users').then((r) => r.data.users),
-  create: (body: { userId: string; name: string; password: string; role: string; section: string }) => api.post<{ user: User }>('/users', body).then((r) => r.data.user),
-  update: (id: string, body: Partial<Pick<User, 'name' | 'role' | 'section' | 'isActive'>>) => api.patch<{ user: User }>(`/users/${id}`, body).then((r) => r.data.user),
+  create: (body: { userId: string; name: string; password: string; role: string }) => api.post<{ user: User }>('/users', body).then((r) => r.data.user),
+  update: (id: string, body: Partial<Pick<User, 'name' | 'role' | 'isActive'>>) => api.patch<{ user: User }>(`/users/${id}`, body).then((r) => r.data.user),
   resetPassword: (id: string, password: string) => api.post(`/users/${id}/password`, { password }),
   unlock: (id: string) => api.post<{ unlocked: boolean }>(`/users/${id}/unlock`).then((r) => r.data.unlocked),
 }
@@ -132,7 +135,7 @@ export const importWorkbook = (file: File, { filedBy, apply }: { filedBy: string
     })
     .then((r) => r.data.report)
 
-export const audit = (query: { type?: string; section?: string; from?: string; to?: string; search?: string; page?: number }) =>
+export const audit = (query: { type?: string; owner?: string; section?: string; from?: string; to?: string; search?: string; page?: number }) =>
   api
     .get<{ entries: AuditEntry[]; types: { value: string; label: string }[]; page: number; total: number; totalPages: number }>('/audit', { params: cleanParams(query) })
     .then((r) => r.data)

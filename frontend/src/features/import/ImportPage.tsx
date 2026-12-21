@@ -13,15 +13,16 @@ import { sectionLabel } from '../../utils/sections'
 import { formatNumber } from '../../utils/format'
 
 // The manager brings an old stock workbook (an Inventory sheet in the EBR_Inventory_Giveaways.xlsm
-// layout) into the section they have open. First a check that saves nothing, then the import.
+// layout) into the user's section they have open. First a check that saves nothing, then the import.
 // Only into an empty section: test data is cleared outside the app (npm run wipe:section).
 export default function ImportPage() {
   const { user } = useAuth()
-  const { section } = useSection()
-  const label = sectionLabel(section)
+  const { section, ownerId, owners } = useSection()
+  const owner = owners.find((o) => o._id === ownerId)
+  const label = `${sectionLabel(section)} of ${owner?.name ?? user!.name}`
   const users = useQuery(usersApi.list, [])
   const [file, setFile] = useState<File | null>(null)
-  const [filedBy, setFiledBy] = useState(user!._id)
+  const [filedBy, setFiledBy] = useState(owner?.isActive ? owner._id : user!._id)
   const [report, setReport] = useState<ImportReport | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState<'' | 'check' | 'import'>('')
@@ -57,7 +58,7 @@ export default function ImportPage() {
           <div>
             <h1>Import workbook</h1>
             <p>
-              Brings an old stock workbook into <strong>{label}</strong>: its items, stock received and releases. Only into an empty section.
+              Brings an old stock workbook into <strong>{label}</strong>: its items, stock received and releases. Only into an empty section. To import another user's file, open their stock in the sidebar first.
             </p>
           </div>
         </header>

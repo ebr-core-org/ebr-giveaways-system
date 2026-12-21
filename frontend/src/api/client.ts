@@ -10,16 +10,19 @@ const api = axios.create({
   paramsSerializer: { indexes: null },
 })
 
-// The section the pages show (features/section/SectionProvider.tsx), sent with every request.
-// The server uses it for the manager; an encoder always gets their own section.
+// The section the pages show and whose stock it is (features/section/SectionProvider.tsx), sent
+// with every request. The server uses the owner for the manager only; an encoder always gets their own.
 let section: Section | null = null
+let owner: string | null = null
 
-export function setRequestSection(value: Section | null) {
-  section = value
+export function setRequestScope(scope: { section: Section; owner: string | null }) {
+  section = scope.section
+  owner = scope.owner
 }
 
 api.interceptors.request.use((config) => {
   if (section && !config.headers['X-Section']) config.headers['X-Section'] = section
+  if (owner && !config.headers['X-Owner']) config.headers['X-Owner'] = owner
   return config
 })
 

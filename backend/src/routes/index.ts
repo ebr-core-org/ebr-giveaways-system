@@ -16,6 +16,7 @@ import { summary, movement, released } from '../controllers/reports.controller';
 import { getDashboard } from '../controllers/dashboard.controller';
 import { listAuditLog } from '../controllers/audit.controller';
 import { getHealth } from '../controllers/health.controller';
+import { listOwners } from '../controllers/owners.controller';
 import { importFile } from '../controllers/import.controller';
 import { requireAuth, requireAdmin } from '../middleware/auth';
 
@@ -33,6 +34,9 @@ api.post('/users', requireAuth, requireAdmin, createUser);
 api.patch('/users/:id', requireAuth, requireAdmin, updateUser);
 api.post('/users/:id/password', requireAuth, requireAdmin, resetPassword);
 api.post('/users/:id/unlock', requireAuth, requireAdmin, unlockUser);
+
+// Whose stock the manager can open (the sidebar's picker).
+api.get('/owners', requireAuth, requireAdmin, listOwners);
 
 api.get('/items', requireAuth, listItems);
 api.get('/items/facets', requireAuth, itemFacets);

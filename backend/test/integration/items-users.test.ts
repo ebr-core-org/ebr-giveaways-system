@@ -61,9 +61,9 @@ describe('items', () => {
     const manager = await createUser({ role: 'admin' });
     const id = (await as(encoder).post('/api/items', { name: 'Mug', typeDesign: 'MUG' })).body.item._id;
     expect((await as(encoder).patch(`/api/items/${id}`, { lowStockThreshold: 3 })).status).toBe(403);
-    expect((await as(manager).patch(`/api/items/${id}`, { lowStockThreshold: 3 })).body.item.lowStockThreshold).toBe(3);
+    expect((await as(manager, 'giveaways', encoder).patch(`/api/items/${id}`, { lowStockThreshold: 3 })).body.item.lowStockThreshold).toBe(3);
     expect((await as(encoder).post(`/api/items/${id}/archive`)).status).toBe(403);
-    expect((await as(manager).post(`/api/items/${id}/archive`)).body.item.archivedAt).toBeTruthy();
+    expect((await as(manager, 'giveaways', encoder).post(`/api/items/${id}/archive`)).body.item.archivedAt).toBeTruthy();
   });
 });
 

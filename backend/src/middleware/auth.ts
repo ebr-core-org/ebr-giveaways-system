@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
+import mongoose from 'mongoose';
 import User from '../models/User';
 import HttpError from '../utils/httpError';
 import { jwtSecret } from '../config/env';
@@ -25,15 +26,22 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   if (!user || !user.isActive) throw new HttpError(401, 'Not signed in');
 
   req.user = user;
-  req.section = sectionFor(user, req.get('X-Section'));
+  req.owner = await ownerFor(user, req.get('X-Owner'));
+  const section = req.get('X-Section');
+  req.section = isSection(section) ? section : DEFAULT_SECTION;
   next();
 }
 
-// The manager works in the section the app sends (X-Section); an encoder only ever in their own,
-// whatever the header says.
-export function sectionFor(user: { role?: string | null; section?: string | null }, asked: unknown): Section {
-  if (user.role === 'admin') return isSection(asked) ? asked : DEFAULT_SECTION;
-  return isSection(user.section) ? user.section : DEFAULT_SECTION;
+type UserDoc = InstanceType<typeof User>;
+
+// Whose stock the request works in. An encoder only ever their own, whatever the header says. The
+// manager: the user the app sends (X-Owner), or their own without one. An unknown user is refused,
+// not replaced by the manager, so nothing is saved in the wrong person's stock.
+async function ownerFor(user: UserDoc, asked: string | undefined): Promise<UserDoc> {
+  if (user.role !== 'admin' || !asked || asked === user.id) return user;
+  const owner = mongoose.isValidObjectId(asked) ? await User.findById(asked) : null;
+  if (!owner) throw new HttpError(400, 'The user whose stock you picked was not found');
+  return owner;
 }
 
 export function requireRole(...roles: Role[]) {
@@ -45,5 +53,12 @@ export function requireRole(...roles: Role[]) {
 
 export const requireAdmin = requireRole('admin');
 export const isAdmin = (req: Request) => req.user?.role === 'admin';
-// The request's section; requireAuth always sets it.
-export const sectionOf = (req: Request): Section => req.section ?? DEFAULT_SECTION;
+
+// One user's section. Spread it into every query for, and new record of, items, releases and
+// stock entries.
+export interface Scope {
+  owner: mongoose.Types.ObjectId;
+  section: Section;
+}
+// The request's scope, for routes behind requireAuth (which always sets both).
+export const scopeOf = (req: Request): Scope => ({ owner: req.owner!._id, section: req.section! });

@@ -1,7 +1,6 @@
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 import { ROLES } from '../config/roles';
-import { SECTIONS } from '../config/sections';
 
 const SALT_ROUNDS = 12;
 
@@ -13,9 +12,6 @@ const userSchema = new mongoose.Schema(
     name: { type: String, required: true, trim: true, maxlength: 80 },
     passwordHash: { type: String, required: true, select: false },
     role: { type: String, enum: ROLES, default: 'encoder' },
-    // The section an encoder works in (config/sections.ts). The manager sees every section, so it
-    // doesn't apply to them.
-    section: { type: String, enum: SECTIONS, default: 'giveaways' },
     isActive: { type: Boolean, default: true },
     lastLoginAt: Date,
   },

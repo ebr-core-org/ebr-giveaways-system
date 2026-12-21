@@ -7,16 +7,15 @@ import { parseDay, parseObjectId, parsePage, parsePastDay, parseWholeNumber, tod
 import { inTransaction } from '../utils/db';
 import { itemTarget, record } from '../services/audit.service';
 import { settleItems } from '../services/stock.service';
-import { sectionOf } from '../middleware/auth';
-import type { Section } from '../config/sections';
+import { scopeOf, type Scope } from '../middleware/auth';
 
 const RECEIVE_LINE_LIMIT = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-// Active (not archived) items of `section` by ID, in one query; 400 for any that is missing,
-// archived, or in another section.
-export async function activeItems(ids: string[], section: Section, session?: mongoose.ClientSession) {
-  const items = await Item.find({ _id: { $in: ids }, section }).session(session ?? null);
+// Active (not archived) items of `scope` by ID, in one query; 400 for any that is missing,
+// archived, or in another user's stock or section.
+export async function activeItems(ids: string[], scope: Scope, session?: mongoose.ClientSession) {
+  const items = await Item.find({ _id: { $in: ids }, ...scope }).session(session ?? null);
   const byId = new Map(items.map((item) => [String(item._id), item]));
   for (const id of ids) {
     const item = byId.get(id);
@@ -40,11 +39,11 @@ export async function receiveStock(req: Request, res: Response) {
     quantity: parseWholeNumber(line?.quantity, `Quantity on line ${i + 1}`, { min: 1 }),
   }));
 
-  const section = sectionOf(req);
+  const scope = scopeOf(req);
   const entries = await inTransaction(async (session) => {
-    const items = await activeItems(parsed.map((l: { item: string }) => l.item), section, session);
+    const items = await activeItems(parsed.map((l: { item: string }) => l.item), scope, session);
     const created = await Transaction.create(
-      parsed.map((l: { item: string; quantity: number }) => ({ item: l.item, section, date, type: 'IN', quantity: l.quantity, source, notes, createdBy: req.user!._id })),
+      parsed.map((l: { item: string; quantity: number }) => ({ item: l.item, ...scope, date, type: 'IN', quantity: l.quantity, source, notes, createdBy: req.user!._id })),
       { session, ordered: true },
     );
     await settleItems(parsed.map((l: { item: string }) => l.item), session);
@@ -69,11 +68,11 @@ export async function countStock(req: Request, res: Response) {
   const counted = parseWholeNumber(body.countedQuantity, 'Physical count');
   const notes = String(body.notes ?? '').trim();
 
-  const section = sectionOf(req);
+  const scope = scopeOf(req);
   const entry = await inTransaction(async (session) => {
-    const items = await activeItems([itemId], section, session);
+    const items = await activeItems([itemId], scope, session);
     const [created] = await Transaction.create(
-      [{ item: itemId, section, date, type: 'ADJUST', quantity: 0, countedQuantity: counted, notes, createdBy: req.user!._id }],
+      [{ item: itemId, ...scope, date, type: 'ADJUST', quantity: 0, countedQuantity: counted, notes, createdBy: req.user!._id }],
       { session },
     );
     await settleItems([itemId], session);
@@ -93,7 +92,7 @@ export async function countStock(req: Request, res: Response) {
 export async function rollbackEntry(req: Request, res: Response) {
   const id = parseObjectId(req.params.id, 'Entry');
   await inTransaction(async (session) => {
-    const entry = await Transaction.findOne({ _id: id, section: sectionOf(req) }).session(session);
+    const entry = await Transaction.findOne({ _id: id, ...scopeOf(req) }).session(session);
     if (!entry) throw new HttpError(404, 'Entry not found');
     if (entry.type === 'OUT') throw new HttpError(409, 'Released stock is taken back by voiding its release.');
     const item = await Item.findById(entry.item).session(session);
@@ -116,7 +115,7 @@ export async function rollbackEntry(req: Request, res: Response) {
 // newest first (the Transactions page and the daily view).
 export async function listEntries(req: Request, res: Response) {
   const { page, limit, skip } = parsePage(req.query, { defaultLimit: 50, maxLimit: 200 });
-  const filter: Record<string, any> = { section: sectionOf(req) };
+  const filter: Record<string, any> = { ...scopeOf(req) };
   if (req.query.from || req.query.to) {
     filter.date = {};
     if (req.query.from) filter.date.$gte = parseDay(req.query.from, 'From date');

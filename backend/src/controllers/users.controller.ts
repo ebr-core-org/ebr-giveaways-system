@@ -3,7 +3,6 @@ import mongoose from 'mongoose';
 import User from '../models/User';
 import HttpError from '../utils/httpError';
 import { isRole, ROLES } from '../config/roles';
-import { isSection, SECTIONS } from '../config/sections';
 import { record } from '../services/audit.service';
 import { parseObjectId } from '../utils/parse';
 import { lockedUntilByUser, unlockUser as clearUserLock } from '../services/loginThrottle.service';
@@ -15,11 +14,6 @@ export const MIN_PASSWORD_LENGTH = 8;
 
 const label = (user: { name: string; userId: string }) => `${user.name} (${user.userId})`;
 
-function parseSection(value: unknown) {
-  if (!isSection(value)) throw new HttpError(400, `Section must be one of: ${SECTIONS.join(', ')}`);
-  return value;
-}
-
 function parsePassword(value: unknown) {
   const password = String(value ?? '');
   if (password.length < MIN_PASSWORD_LENGTH) throw new HttpError(400, `Password must be at least ${MIN_PASSWORD_LENGTH} characters`);
@@ -28,13 +22,13 @@ function parsePassword(value: unknown) {
 
 // GET /api/users — every account, for the manager's Users page.
 export async function listUsers(req: Request, res: Response) {
-  const users = await User.find().sort({ name: 1, userId: 1 }).select('userId name role section isActive lastLoginAt createdAt').lean();
+  const users = await User.find().sort({ name: 1, userId: 1 }).select('userId name role isActive lastLoginAt createdAt').lean();
   // lockedUntil: when a user locked out by wrong passwords may try again, or null.
   const locks = await lockedUntilByUser(users.map((u) => u.userId));
   res.json({ users: users.map((u) => ({ ...u, lockedUntil: locks.get(u.userId) ?? null })) });
 }
 
-// POST /api/users { userId, name, password, role, section } — section: where an encoder works.
+// POST /api/users { userId, name, password, role }
 export async function createUser(req: Request, res: Response) {
   const userId = String(req.body?.userId ?? '').trim().toLowerCase();
   const name = String(req.body?.name ?? '').trim();
@@ -42,10 +36,9 @@ export async function createUser(req: Request, res: Response) {
   if (!userId || !name || !req.body?.password) throw new HttpError(400, 'Enter an ID, name, and password');
   const password = parsePassword(req.body.password);
   if (!isRole(role)) throw new HttpError(400, `Role must be one of: ${ROLES.join(', ')}`);
-  const section = parseSection(req.body?.section ?? 'giveaways');
   if (await User.exists({ userId })) throw new HttpError(409, 'That ID is already taken');
 
-  const user = new User({ userId, name, role, section });
+  const user = new User({ userId, name, role });
   await (user as unknown as WithSetPassword).setPassword(password);
   try {
     await user.save();
@@ -56,11 +49,11 @@ export async function createUser(req: Request, res: Response) {
     throw err;
   }
 
-  await record(req, { action: 'user.create', target: { type: 'user', id: user._id, label: label(user) }, details: { userId, name, role, section } });
+  await record(req, { action: 'user.create', target: { type: 'user', id: user._id, label: label(user) }, details: { userId, name, role } });
   res.status(201).json({ user });
 }
 
-// PATCH /api/users/:id { name?, role?, section?, isActive? }. No one can disable their own account or
+// PATCH /api/users/:id { name?, role?, isActive? }. No one can disable their own account or
 // take away their own manager role, so there is always an active manager.
 export async function updateUser(req: Request, res: Response) {
   const id = parseObjectId(req.params.id, 'User');
@@ -69,7 +62,7 @@ export async function updateUser(req: Request, res: Response) {
   if (!user) throw new HttpError(404, 'User not found');
   const self = user._id.equals(req.user!._id);
 
-  const updates: { name?: string; role?: string; section?: string; isActive?: boolean } = {};
+  const updates: { name?: string; role?: string; isActive?: boolean } = {};
   if (body.name !== undefined) {
     const name = typeof body.name === 'string' ? body.name.trim() : '';
     if (!name) throw new HttpError(400, 'Enter a name');
@@ -81,7 +74,6 @@ export async function updateUser(req: Request, res: Response) {
     if (self && body.role !== 'admin') throw new HttpError(409, "You can't remove your own manager role.");
     updates.role = body.role;
   }
-  if (body.section !== undefined) updates.section = parseSection(body.section);
   if (body.isActive !== undefined) {
     if (typeof body.isActive !== 'boolean') throw new HttpError(400, 'isActive must be true or false');
     if (self && !body.isActive) throw new HttpError(409, "You can't disable your own account.");

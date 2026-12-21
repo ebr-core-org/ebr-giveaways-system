@@ -8,7 +8,7 @@ import { SECTIONS, sectionLabel } from '../../utils/sections'
 import chevronIcon from '../../assets/icons/chevron-right-sm.svg'
 import checkIcon from '../../assets/icons/check.svg'
 import Icon from '../ui/Icon'
-import type { Section } from '../../api/types'
+import type { Owner, Section } from '../../api/types'
 import './Sidebar.css'
 
 interface SidebarLink {
@@ -18,6 +18,8 @@ interface SidebarLink {
   icon: string
   adminOnly?: boolean
 }
+
+const badgeText = (count: number) => (count > 99 ? '99+' : count)
 
 // Options for closing the section card.
 type CloseOptions = { returnFocus?: boolean }
@@ -41,15 +43,22 @@ export default function Sidebar({ isOpen = false, onClose }: { isOpen?: boolean;
   const isAdmin = user!.role === 'admin'
   const links = LINKS.filter((link) => !link.adminOnly || isAdmin)
   const navRef = useRef<HTMLElement>(null)
-  const { section, allowed, canSwitch, setSection } = useSection()
+  const { section, ownerId, owners, setScope } = useSection()
   const label = sectionLabel(section)
+  const ownerName = owners.find((o) => o._id === ownerId)?.name
+  const title = ownerName ? `${ownerName}: ${label}` : `Section: ${label}`
+  // The manager: requests waiting in the stock that isn't open, so they aren't missed.
+  const waitingElsewhere = owners.reduce(
+    (sum, o) => sum + SECTIONS.reduce((n, s) => n + (o._id === ownerId && s.value === section ? 0 : o.pending[s.value]), 0),
+    0,
+  )
   const [isPickerOpen, setIsPickerOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const pickerId = useId()
   const { pathname } = useLocation()
   const navigate = useNavigate()
-  // Requests waiting for the manager in this section, on the Releases link. Checked every minute.
-  const { data } = useQuery(() => releases.list({ status: ['pending'], limit: 1 }), [section], { refreshMs: 60_000 })
+  // Requests waiting for the manager in the stock that is open, on the Releases link. Checked every minute.
+  const { data } = useQuery(() => releases.list({ status: ['pending'], limit: 1 }), [ownerId, section], { refreshMs: 60_000 })
   const pending = data?.total ?? 0
 
   useEffect(() => {
@@ -76,39 +85,33 @@ export default function Sidebar({ isOpen = false, onClose }: { isOpen?: boolean;
       {isOpen && <div className="sidebar-backdrop" aria-hidden="true" onClick={onClose} />}
       {/* Stays expanded while the section card is open, so the card stays beside it. */}
       <nav id="app-nav" ref={navRef} className={`sidebar-panel ${isPickerOpen ? 'is-pinned' : ''}`} aria-label="Main">
-        {/* Collapsed: the section's initial. Expanded: its name; for the manager, a button that
-            opens the section card. */}
-        {canSwitch ? (
-          <button
-            ref={triggerRef}
-            type="button"
-            className="sidebar-branch sidebar-branch-trigger"
-            title={`Section: ${label}`}
-            aria-haspopup="true"
-            aria-expanded={isPickerOpen}
-            aria-controls={pickerId}
-            onClick={() => setIsPickerOpen((open) => !open)}
-          >
-            <span className="sidebar-branch-mark" aria-hidden="true">
-              {label.charAt(0)}
+        {/* Collapsed: the section's initial. Expanded: its name (and whose it is, for the manager), in
+            a button that opens the card to switch. */}
+        <button
+          ref={triggerRef}
+          type="button"
+          className="sidebar-branch sidebar-branch-trigger"
+          title={title}
+          aria-label={waitingElsewhere ? `${title}, ${waitingElsewhere} waiting for approval in other stock` : title}
+          aria-haspopup="true"
+          aria-expanded={isPickerOpen}
+          aria-controls={pickerId}
+          onClick={() => setIsPickerOpen((open) => !open)}
+        >
+          <span className="sidebar-branch-mark" aria-hidden="true">
+            {label.charAt(0)}
+          </span>
+          <span className={`sidebar-branch-control sidebar-branch-name ${ownerName ? 'has-owner' : ''}`}>
+            {ownerName && <span className="sidebar-branch-owner">{ownerName}</span>}
+            <span>{label}</span>
+          </span>
+          {waitingElsewhere > 0 && (
+            <span className="sidebar-badge" title="Waiting for approval in other stock">
+              {badgeText(waitingElsewhere)}
             </span>
-            <span className="sidebar-branch-control sidebar-branch-name">
-              <span className="visually-hidden">Section: </span>
-              {label}
-            </span>
-            <Icon src={chevronIcon} size={16} className="sidebar-branch-chevron" />
-          </button>
-        ) : (
-          <div className="sidebar-branch" title={`Section: ${label}`}>
-            <span className="sidebar-branch-mark" aria-hidden="true">
-              {label.charAt(0)}
-            </span>
-            <span className="sidebar-branch-control sidebar-branch-name">
-              <span className="visually-hidden">Section: </span>
-              {label}
-            </span>
-          </div>
-        )}
+          )}
+          <Icon src={chevronIcon} size={16} className="sidebar-branch-chevron" />
+        </button>
         {links.map((link) => (
           <NavLink
             key={link.to}
@@ -123,7 +126,7 @@ export default function Sidebar({ isOpen = false, onClose }: { isOpen?: boolean;
             <span className="sidebar-label">{link.label}</span>
             {link.to === '/releases' && pending > 0 && (
               <span className="sidebar-badge" aria-hidden="true">
-                {pending > 99 ? '99+' : pending}
+                {badgeText(pending)}
               </span>
             )}
           </NavLink>
@@ -133,12 +136,13 @@ export default function Sidebar({ isOpen = false, onClose }: { isOpen?: boolean;
       {isPickerOpen && (
         <SectionCard
           id={pickerId}
-          value={section}
-          options={SECTIONS.filter((s) => allowed.includes(s.value))}
+          section={section}
+          ownerId={ownerId}
+          owners={owners}
           triggerRef={triggerRef}
-          onSelect={(value) => {
-            setSection(value)
-            // The page's filters and open record belong to the other section: start it clean.
+          onSelect={(owner, value) => {
+            setScope(owner, value)
+            // The page's filters and open record belong to the stock that was open: start it clean.
             navigate(pathname)
             closePicker({ returnFocus: true })
             onClose?.()
@@ -150,22 +154,25 @@ export default function Sidebar({ isOpen = false, onClose }: { isOpen?: boolean;
   )
 }
 
-// The section choices, in a card beside the sidebar. Arrow keys move between them, Escape
-// closes it, and pressing outside it (except on its trigger) closes it too.
+// What can be opened, in a card beside the sidebar: the user's two sections, or for the manager
+// everyone's, with the requests waiting in each. Arrow keys move between them, Escape closes it,
+// and pressing outside it (except on its trigger) closes it too.
 interface SectionCardProps {
   id: string
-  value: Section
-  options: { value: Section; label: string }[]
+  section: Section
+  ownerId: string
+  // Empty for an encoder, who only has their own stock.
+  owners: Owner[]
   triggerRef: RefObject<HTMLButtonElement | null>
-  onSelect: (value: Section) => void
+  onSelect: (ownerId: string, section: Section) => void
   onClose: (options?: CloseOptions) => void
 }
 
-function SectionCard({ id, value, options, triggerRef, onSelect, onClose }: SectionCardProps) {
+function SectionCard({ id, section, ownerId, owners, triggerRef, onSelect, onClose }: SectionCardProps) {
   const cardRef = useRef<HTMLDivElement>(null)
   const titleId = useId()
 
-  // Start on the current section.
+  // Start on what is open now.
   useEffect(() => {
     cardRef.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus()
   }, [])
@@ -199,31 +206,52 @@ function SectionCard({ id, value, options, triggerRef, onSelect, onClose }: Sect
     items[next].focus()
   }
 
+  function options(optionOwner: string, pending?: Owner['pending']) {
+    return SECTIONS.map((s) => {
+      const isCurrent = optionOwner === ownerId && s.value === section
+      const waiting = pending?.[s.value] ?? 0
+      return (
+        <button
+          key={s.value}
+          type="button"
+          role="menuitemradio"
+          aria-checked={isCurrent}
+          className="cost-center-option"
+          onClick={() => (isCurrent ? onClose({ returnFocus: true }) : onSelect(optionOwner, s.value))}
+        >
+          <span className="cost-center-option-mark" aria-hidden="true">
+            {s.label.charAt(0)}
+          </span>
+          <span className="cost-center-option-label">{s.label}</span>
+          {waiting > 0 && <span className="cost-center-option-waiting">{waiting} waiting</span>}
+          {isCurrent && <Icon src={checkIcon} tone="success" size={16} />}
+        </button>
+      )
+    })
+  }
+
   return (
     <div id={id} ref={cardRef} className="cost-center-card" onKeyDown={handleKeyDown}>
       <div className="cost-center-card-header">
         <p id={titleId} className="cost-center-card-title">
-          Sections
+          {owners.length ? 'Whose stock' : 'Sections'}
         </p>
-        <p className="cost-center-card-hint">Pages show this section's items, releases and stock.</p>
+        <p className="cost-center-card-hint">
+          {owners.length ? "Pages show this user's items, releases and stock." : "Pages show this section's items, releases and stock."}
+        </p>
       </div>
       <div role="menu" aria-labelledby={titleId}>
-        {options.map((s) => (
-          <button
-            key={s.value}
-            type="button"
-            role="menuitemradio"
-            aria-checked={s.value === value}
-            className="cost-center-option"
-            onClick={() => (s.value === value ? onClose({ returnFocus: true }) : onSelect(s.value))}
-          >
-            <span className="cost-center-option-mark" aria-hidden="true">
-              {s.label.charAt(0)}
-            </span>
-            <span className="cost-center-option-label">{s.label}</span>
-            {s.value === value && <Icon src={checkIcon} tone="success" size={16} />}
-          </button>
-        ))}
+        {owners.length
+          ? owners.map((o) => (
+              <div key={o._id} role="group" aria-label={o.name}>
+                <p className="cost-center-group" aria-hidden="true">
+                  {o.name}
+                  {!o.isActive && ' (disabled)'}
+                </p>
+                {options(o._id, o.pending)}
+              </div>
+            ))
+          : options(ownerId)}
       </div>
     </div>
   )

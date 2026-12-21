@@ -16,7 +16,9 @@ const tidyUpper = (value: unknown) => tidy(value).toUpperCase();
 
 const itemSchema = new mongoose.Schema(
   {
-    // Which stockroom it belongs to (config/sections.ts). Never changes.
+    // Whose stock it is (models/User.ts): each user has their own Giveaways and Office Supplies. Never changes.
+    owner: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    // Which of the owner's two sections it belongs to (config/sections.ts). Never changes.
     section: { type: String, enum: SECTIONS, required: true },
     // Permanent, human-readable ID such as GA-00001 or OS-00001. Set by services/ids.service.ts.
     itemId: { type: String, required: true },
@@ -59,12 +61,12 @@ itemSchema.virtual('available').get(function available() {
   return this.balance - this.pending;
 });
 
-// One item = name + type + box within a section, ignoring case (the old workbook's key). The same
-// name can be in two boxes, e.g. a batch kept apart. (scripts/migrate-sections.ts drops the older
-// index without section.)
-itemSchema.index({ section: 1, name: 1, typeDesign: 1, boxNo: 1 }, { unique: true, collation: { locale: 'en', strength: 2 } });
+// One item = name + type + box within one user's section, ignoring case (the old workbook's key).
+// The same name can be in two boxes, e.g. a batch kept apart. (services/indexes.service.ts drops
+// the older indexes without owner.)
+itemSchema.index({ owner: 1, section: 1, name: 1, typeDesign: 1, boxNo: 1 }, { unique: true, collation: { locale: 'en', strength: 2 } });
 itemSchema.index({ itemId: 1 }, { unique: true });
-itemSchema.index({ section: 1, archivedAt: 1, lastTransactionDate: -1 });
+itemSchema.index({ owner: 1, section: 1, archivedAt: 1, lastTransactionDate: -1 });
 
 const ACTIVE = { archivedAt: null };
 

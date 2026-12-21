@@ -65,7 +65,7 @@ export default function ItemsPage() {
         <header className="page-header">
           <div>
             <h1>Items</h1>
-            <p>Every giveaway, where it's kept, and how many can still be released.</p>
+            <p>Every item, where it's kept, and how many can still be released.</p>
           </div>
           <div className="page-actions">
             <Button variant="secondary" onClick={() => set({ panel: 'receive', open: null }, { keepPage: true })}>

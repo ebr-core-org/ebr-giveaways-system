@@ -16,7 +16,7 @@ beforeEach(() => db.clearDb());
 type TestUser = Awaited<ReturnType<typeof createUser>>;
 
 async function stocked(user: TestUser, quantity: number, overrides = {}) {
-  const item = await createItem(overrides);
+  const item = await createItem(user, overrides);
   const res = await as(user).post('/api/stock/receive', { date: '2026-12-01', source: 'Goodyear promo kit', lines: [{ item: item.id, quantity }] });
   expect(res.status).toBe(201);
   return item;
@@ -53,7 +53,7 @@ describe('release requests and approval', () => {
     expect(await stockOf(item.id)).toEqual({ balance: 10, pending: 3 });
     expect(await Transaction.countDocuments({ type: 'OUT' })).toBe(0);
 
-    const approved = await as(manager).post(`/api/releases/${filed.body.release._id}/approve`);
+    const approved = await as(manager, 'giveaways', encoder).post(`/api/releases/${filed.body.release._id}/approve`);
     expect(approved.status).toBe(200);
     expect(approved.body.release).toMatchObject({ status: 'approved', selfApproved: false });
     expect(await stockOf(item.id)).toEqual({ balance: 7, pending: 0 });
@@ -85,19 +85,18 @@ describe('release requests and approval', () => {
     const item = await stocked(encoder, 5);
     const a = (await as(encoder).post('/api/releases', request(item, 2))).body.release._id;
     const b = (await as(encoder).post('/api/releases', request(item, 1))).body.release._id;
-    expect((await as(manager).post(`/api/releases/${a}/reject`, {})).status).toBe(400);
-    expect((await as(manager).post(`/api/releases/${a}/reject`, { note: 'Out of season' })).body.release.status).toBe('rejected');
+    expect((await as(manager, 'giveaways', encoder).post(`/api/releases/${a}/reject`, {})).status).toBe(400);
+    expect((await as(manager, 'giveaways', encoder).post(`/api/releases/${a}/reject`, { note: 'Out of season' })).body.release.status).toBe('rejected');
     expect((await as(encoder).post(`/api/releases/${b}/cancel`)).body.release.status).toBe('cancelled');
     expect(await stockOf(item.id)).toEqual({ balance: 5, pending: 0 });
     // A decided request can't be decided again.
-    expect((await as(manager).post(`/api/releases/${a}/approve`)).status).toBe(409);
+    expect((await as(manager, 'giveaways', encoder).post(`/api/releases/${a}/approve`)).status).toBe(409);
   });
 
-  it("doesn't let another encoder cancel someone else's request", async () => {
+  it("doesn't let an encoder cancel a request the manager filed from their stock", async () => {
     const item = await stocked(encoder, 5);
-    const other = await createUser();
-    const id = (await as(encoder).post('/api/releases', request(item, 1))).body.release._id;
-    expect((await as(other).post(`/api/releases/${id}/cancel`)).status).toBe(403);
+    const id = (await as(manager, 'giveaways', encoder).post('/api/releases', request(item, 1))).body.release._id;
+    expect((await as(encoder).post(`/api/releases/${id}/cancel`)).status).toBe(403);
   });
 
   it('lets the manager release directly, recorded as self-approved', async () => {
@@ -171,7 +170,7 @@ describe('stock in, counts and rollback', () => {
 
   it("refuses future dates", async () => {
     const encoder = await createUser();
-    const item = await createItem();
+    const item = await createItem(encoder);
     const res = await as(encoder).post('/api/stock/receive', { date: '2999-01-01', lines: [{ item: item.id, quantity: 1 }] });
     expect(res.status).toBe(400);
   });

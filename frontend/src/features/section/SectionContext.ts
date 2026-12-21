@@ -1,13 +1,17 @@
 import { createContext } from 'react'
-import type { Section } from '../../api/types'
+import type { Owner, Section } from '../../api/types'
 
 // What SectionProvider shares.
 export interface SectionValue {
   section: Section
-  // The sections the user may pick (every one for the manager, their own for an encoder).
-  allowed: Section[]
-  canSwitch: boolean
-  setSection: (value: Section) => void
+  // Whose stock the pages show: the user's own, or for the manager the one they picked.
+  ownerId: string
+  // That user, when it isn't the signed-in user themselves.
+  otherOwner: Owner | null
+  // Whose stock the manager can open. Empty for an encoder, who only has their own.
+  owners: Owner[]
+  setScope: (ownerId: string, section: Section) => void
+  reloadOwners: () => void
 }
 
 export const SectionContext = createContext<SectionValue | null>(null)

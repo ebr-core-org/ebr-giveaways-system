@@ -4,6 +4,7 @@ import { SelectField } from '../../components/ui/Fields'
 import Pagination from '../../components/ui/Pagination'
 import { audit } from '../../api/endpoints'
 import { useQuery } from '../../hooks/useQuery'
+import { useSection } from '../section/useSection'
 import { SECTIONS, sectionLabel } from '../../utils/sections'
 import type { AuditEntry } from '../../api/types'
 
@@ -48,7 +49,8 @@ function summary(entry: AuditEntry) {
 // Who did what, and when (manager only). Entries are kept for a year.
 export default function ActivityPage() {
   const [params, setParams] = useSearchParams()
-  const query = { type: params.get('type') ?? '', section: params.get('section') ?? '', from: params.get('from') ?? '', to: params.get('to') ?? '', search: params.get('search') ?? '', page: Number(params.get('page')) || 1 }
+  const { owners } = useSection()
+  const query = { type: params.get('type') ?? '', owner: params.get('owner') ?? '', section: params.get('section') ?? '', from: params.get('from') ?? '', to: params.get('to') ?? '', search: params.get('search') ?? '', page: Number(params.get('page')) || 1 }
   const list = useQuery(() => audit(query), [params.toString()])
 
   function set(changes: Record<string, string | null>) {
@@ -73,6 +75,7 @@ export default function ActivityPage() {
         <div className="toolbar">
           <TextField className="toolbar-search" label="Search" placeholder="Item, release, or user" defaultValue={query.search} onBlur={(e) => set({ search: e.target.value.trim() })} onKeyDown={(e) => e.key === 'Enter' && set({ search: e.currentTarget.value.trim() })} />
           <SelectField label="Type" placeholder="Everything" options={list.data?.types ?? []} value={query.type} onChange={(e) => set({ type: e.target.value })} />
+          <SelectField label="Whose stock" placeholder="Everyone's" options={owners.map((o) => ({ value: o._id, label: o.name }))} value={query.owner} onChange={(e) => set({ owner: e.target.value })} />
           <SelectField label="Section" placeholder="All sections" options={SECTIONS} value={query.section} onChange={(e) => set({ section: e.target.value })} />
           <TextField label="From" type="date" value={query.from} onChange={(e) => set({ from: e.target.value })} />
           <TextField label="To" type="date" value={query.to} onChange={(e) => set({ to: e.target.value })} />
@@ -99,7 +102,7 @@ export default function ActivityPage() {
                   <td>{ACTION_LABELS[e.action] ?? e.action}</td>
                   <td className="small">
                     {e.target?.label ?? ''}
-                    {e.section && <div className="muted">{sectionLabel(e.section)}</div>}
+                    {e.section && <div className="muted">{[sectionLabel(e.section), e.owner?.name].filter(Boolean).join(' · ')}</div>}
                   </td>
                   <td className="small muted">{summary(e)}</td>
                 </tr>

@@ -9,7 +9,7 @@ import { nextId } from '../services/ids.service';
 import { record, releaseTarget } from '../services/audit.service';
 import { settleItems } from '../services/stock.service';
 import { activeItems } from './stock.controller';
-import { isAdmin, sectionOf } from '../middleware/auth';
+import { isAdmin, scopeOf } from '../middleware/auth';
 
 const { REASONS, STATUSES, LINE_LIMIT } = Release;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -49,6 +49,7 @@ async function releaseStock(release: ReleaseDoc, session: mongoose.ClientSession
   const entries = await Transaction.create(
     release.lines.map((line) => ({
       item: line.item,
+      owner: release.owner,
       section: release.section,
       date: release.date,
       type: 'OUT',
@@ -64,16 +65,16 @@ async function releaseStock(release: ReleaseDoc, session: mongoose.ClientSession
   });
 }
 
-// A release of the request's section, or 404: another section's releases are not found.
-async function sectionRelease(req: Request, id: unknown, session?: mongoose.ClientSession) {
-  const release = await Release.findOne({ _id: id, section: sectionOf(req) }).session(session ?? null);
+// A release of the request's owner and section, or 404: anyone else's releases are not found.
+async function ownRelease(req: Request, id: unknown, session?: mongoose.ClientSession) {
+  const release = await Release.findOne({ _id: id, ...scopeOf(req) }).session(session ?? null);
   if (!release) throw new HttpError(404, 'Release not found');
   return release;
 }
 
 // A pending release, for one of the decisions below, inside the transaction.
 async function pendingRelease(req: Request, id: unknown, session: mongoose.ClientSession) {
-  const release = await sectionRelease(req, id, session);
+  const release = await ownRelease(req, id, session);
   if (!release) throw new HttpError(404, 'Release not found');
   if (release.status !== 'pending') throw new HttpError(409, `This release is already ${release.status}`);
   return release;
@@ -93,15 +94,15 @@ export async function createRelease(req: Request, res: Response) {
   const approveNow = body.approveNow === true;
   if (approveNow && !isAdmin(req)) throw new HttpError(403, 'Only the manager can release without approval');
 
-  const section = sectionOf(req);
+  const scope = scopeOf(req);
   const releaseNo = await nextId('release');
   const id = await inTransaction(async (session) => {
-    await activeItems(lines.map((l) => l.item), section, session);
+    await activeItems(lines.map((l) => l.item), scope, session);
     const [release] = await Release.create(
       [
         {
           releaseNo,
-          section,
+          ...scope,
           date,
           recipient,
           refNo: text(body.refNo, 40),
@@ -134,7 +135,7 @@ export async function createRelease(req: Request, res: Response) {
 // GET /api/releases?status=&search=&from=&to=&mine=1&page=&limit=
 export async function listReleases(req: Request, res: Response) {
   const { page, limit, skip } = parsePage(req.query, { defaultLimit: 25, maxLimit: 100 });
-  const filter: Record<string, any> = { section: sectionOf(req) };
+  const filter: Record<string, any> = { ...scopeOf(req) };
   const statuses = ([] as unknown[]).concat(req.query.status ?? []).map(String).filter(Boolean);
   if (statuses.length) {
     const unknown = statuses.find((s) => !(STATUSES as readonly string[]).includes(s));
@@ -166,7 +167,7 @@ export async function listReleases(req: Request, res: Response) {
 
 // GET /api/releases/:id
 export async function getRelease(req: Request, res: Response) {
-  const { _id } = await sectionRelease(req, parseObjectId(req.params.id, 'Release'));
+  const { _id } = await ownRelease(req, parseObjectId(req.params.id, 'Release'));
   res.json({ release: await populated(_id) });
 }
 
@@ -175,7 +176,7 @@ export async function approveRelease(req: Request, res: Response) {
   const id = parseObjectId(req.params.id, 'Release');
   await inTransaction(async (session) => {
     const release = await pendingRelease(req, id, session);
-    await activeItems(itemIdsOf(release), release.section, session);
+    await activeItems(itemIdsOf(release), scopeOf(req), session);
     release.set({ status: 'approved', decidedBy: req.user!._id, decidedAt: new Date(), selfApproved: release.createdBy.equals(req.user!._id) });
     await releaseStock(release, session, req.user!._id);
     await release.save({ session });
@@ -221,7 +222,7 @@ export async function voidRelease(req: Request, res: Response) {
   const note = text(req.body?.note, 300);
   if (!note) throw new HttpError(400, 'Say why the release is voided');
   await inTransaction(async (session) => {
-    const release = await sectionRelease(req, id, session);
+    const release = await ownRelease(req, id, session);
     if (release.status !== 'approved') throw new HttpError(409, 'Only an approved release can be voided');
     await Transaction.deleteMany({ release: release._id }, { session });
     release.lines.forEach((line) => {

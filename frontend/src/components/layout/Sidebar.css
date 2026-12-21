@@ -75,7 +75,7 @@
   text-overflow: ellipsis;
 }
 
-/* The manager: whose stock, above the section's name. */
+/* The admin: whose stock, above the section's name. */
 .sidebar-branch-name.has-owner {
   flex-direction: column;
   align-items: flex-start;
@@ -191,7 +191,7 @@
   color: var(--color-text-muted);
 }
 
-/* The manager's card: a user's name above their two sections. */
+/* The admin's card: a user's name above their two sections. */
 .cost-center-group {
   padding: var(--space-3) var(--space-3) var(--space-1);
   overflow: hidden;
@@ -199,12 +199,6 @@
   font-weight: var(--weight-semibold);
   color: var(--color-text-muted);
   text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.cost-center-option-waiting {
-  font-size: var(--text-xs);
-  color: var(--color-text-muted);
   white-space: nowrap;
 }
 
@@ -360,35 +354,6 @@
   opacity: 1;
 }
 
-/* Pending count. Collapsed: a bubble on the icon's corner. Expanded: a pill at the end of the link. */
-.sidebar-badge {
-  position: absolute;
-  top: 6px;
-  left: 24px;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  font-size: 11px;
-  font-weight: var(--weight-bold);
-  line-height: 18px;
-  color: var(--color-accent-text);
-  text-align: center;
-  background: var(--color-accent);
-  border-radius: var(--radius-full);
-}
-
-.sidebar-badge.is-overdue {
-  color: var(--color-on-primary);
-  background: var(--color-danger-fill);
-}
-
-.sidebar-panel:hover .sidebar-badge,
-.sidebar-panel:focus-within .sidebar-badge,
-.sidebar-panel.is-pinned .sidebar-badge {
-  position: static;
-  margin-left: auto;
-}
-
 /* Shown only while the phone drawer is open (see the query below). */
 .sidebar-backdrop {
   display: none;
@@ -452,11 +417,6 @@
 
   .sidebar-branch-chevron {
     display: block;
-  }
-
-  .sidebar-badge {
-    position: static;
-    margin-left: auto;
   }
 
   /* The cost center card opens inside the drawer, under the branch row. */

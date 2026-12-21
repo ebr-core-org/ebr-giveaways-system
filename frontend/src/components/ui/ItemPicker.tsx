@@ -6,17 +6,17 @@ import { formatNumber } from '../../utils/format'
 import './ItemPicker.css'
 
 // Search box that finds an item by name, ID, type or box, and hands back the one picked.
-// showAvailable: list what can still be released (on hand − pending), and grey out items with none.
+// showStock: list how many are in stock, and grey out items with none.
 interface ItemPickerProps {
   label?: string
   onPick: (item: Item) => void
-  showAvailable?: boolean
+  showStock?: boolean
   // Items already on the form, left out of the results.
   exclude?: string[]
   autoFocus?: boolean
 }
 
-export default function ItemPicker({ label = 'Add an item', onPick, showAvailable = false, exclude = [], autoFocus }: ItemPickerProps) {
+export default function ItemPicker({ label = 'Add an item', onPick, showStock = false, exclude = [], autoFocus }: ItemPickerProps) {
   const [text, setText] = useState('')
   const [results, setResults] = useState<Item[]>([])
   const [isOpen, setIsOpen] = useState(false)
@@ -46,7 +46,7 @@ export default function ItemPicker({ label = 'Add an item', onPick, showAvailabl
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text])
 
-  const canPick = (item: Item) => !showAvailable || item.available > 0
+  const canPick = (item: Item) => !showStock || item.balance > 0
 
   function pick(item: Item) {
     if (!canPick(item)) return
@@ -110,7 +110,7 @@ export default function ItemPicker({ label = 'Add an item', onPick, showAvailabl
               <span className="item-picker-name">{item.name}</span>
               <span className="item-picker-meta">
                 {item.itemId} · {item.typeDesign || '—'} · Box {item.boxNo || '—'}
-                {showAvailable && <strong> · {formatNumber(item.available)} available</strong>}
+                {showStock && <strong> · {formatNumber(item.balance)} in stock</strong>}
               </span>
             </li>
           ))}

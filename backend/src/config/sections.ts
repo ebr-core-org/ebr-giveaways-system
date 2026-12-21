@@ -1,7 +1,7 @@
 // Every user keeps both kinds of stock, each with its own items, releases and stock entries. Same
 // screens and process, different data. Keep in step with frontend/src/utils/sections.ts.
 //   Everyone switches between the sections in the sidebar.
-//   An encoder only works in their own stock; the manager can open anyone's (middleware/auth.ts).
+//   An encoder only works in their own stock; the admin can open anyone's (middleware/auth.ts).
 export const SECTIONS = ['giveaways', 'office'] as const;
 export type Section = (typeof SECTIONS)[number];
 

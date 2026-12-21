@@ -28,11 +28,10 @@ interface ReleasedRow {
   recipient: string
   refNo: string
   requestedBy: string
+  approvedBy: string
   reason: string
   item: ItemRef
   quantity: number
-  approvedBy: string
-  selfApproved: boolean
 }
 
 const REPORTS: { kind: ReportKind; title: string; description: string; range: boolean }[] = [
@@ -247,10 +246,7 @@ function ReleasedTable({ rows }: { rows: ReleasedRow[] }) {
             <td>{r.reason}</td>
             <td>{r.item.name}</td>
             <td className="num">{formatNumber(r.quantity)}</td>
-            <td className="muted">
-              {r.approvedBy}
-              {r.selfApproved && ' (direct)'}
-            </td>
+            <td className="muted">{r.approvedBy || '—'}</td>
           </tr>
         ))}
         {!rows.length && <Empty cols={7} />}

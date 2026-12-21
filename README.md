@@ -12,25 +12,27 @@ inventory system's.
 - **Every user has their own Giveaways and Office Supplies.** Same screens and process, but each
   user's items, releases, stock entries and reports are theirs alone, in two separate sections.
   Users switch between their two sections in the sidebar and never see another user's stock. The
-  manager can open anyone's from the same place, where each one shows how many requests are
-  waiting for approval. Two users can have the same item (each with their own quantity).
+  admin can open anyone's from the same place, to help. Two users can have the same item (each with their own quantity).
 - Item IDs are GA-00001 in Giveaways and OS-00001 in Office Supplies; release numbers are
   REL-00001. All users share these series, so a number only ever means one item or release.
 - **Items** have an item ID, a name, a type and a box / plastic number.
 - **Stock** is a ledger: *received* (IN), *released* (OUT) and *counts* (a physical count sets the
   balance). Balances are always recalculated from the whole ledger, so a back-dated or rolled-back
   entry never leaves a wrong balance (the workbook's main problem).
-- **Releases need the manager's approval.** An encoder files a request (who gets it, DR/OR no.,
-  requested by, reason). It holds the stock, so the same pieces can't be promised twice. The
-  manager approves (the stock goes out), rejects (with a reason), or releases directly. A wrong
-  release can be voided, which puts the stock back.
-- Nothing can take an item below 0 on any day, or promise more than is on hand.
+- Stock received can carry its BRR no., and a release its DR/OR no.; both are optional.
+- **Releases** record who got the items, the DR/OR no., who requested it, who approved it and why.
+  The items leave stock at once. There is no approval step in the system: the user asks in person
+  first, then types the approver's name (required). A wrong release can be voided (with a reason), which puts the stock back.
+- Each section has its own release reasons (`backend/src/models/Release.ts` and
+  `frontend/src/utils/releases.ts`).
+- Nothing can take an item below 0 on any day.
 - **Reports** (on screen or Excel): summary as of a day, stock movement for a period (a daily
-  report is one day), and giveaways released.
-- **Activity log** (manager): who did what, kept for a year.
+  report is one day), and items released.
+- **Activity log** (admin): who did what, kept for a year.
 
-Roles: **Manager (admin)** does everything. **Encoder** adds items, receives and counts stock, and
-files release requests.
+Roles: **Admin** looks after the system: manages users, imports workbooks, sees the Activity log,
+and can open any user's stock. Admins keep no stock of their own. **Encoder** is a user with their
+own stock: they add, receive, count and release items, and undo their own mistakes.
 
 ## Run it locally
 
@@ -41,7 +43,7 @@ Needs Node 22 and a MongoDB **replica set** (saves use transactions): MongoDB At
 cd backend
 cp .env.example .env        # set MONGO_URI, JWT_SECRET, SEED_ADMIN_*
 npm install
-npm run seed:admin          # the first manager account
+npm run seed:admin          # the first admin account
 npm run dev                 # API on http://localhost:5000/api
 
 cd ../frontend
@@ -83,21 +85,20 @@ npm run migrate:owners -- --giveaways <username> --office <username> --apply    
 
 ## Bring over the old workbook
 
-The manager's **Import** page (sidebar) reads a workbook's Inventory sheet (the
+The admin's **Import** page (sidebar) reads a workbook's Inventory sheet (the
 `EBR_Inventory_Giveaways.xlsm` layout) and saves its items, every IN as stock received, and every
-OUT as an approved release (one per recipient per day), into the user's section that is open in
+OUT as a release (one per recipient per day), into the user's section that is open in
 the sidebar: open the right user and section first, then import that user's file. **Check
 file** shows what it holds and saves nothing; **Import** saves it all in one transaction. It only
 goes into an **empty** section and refuses to save unless every item's balance equals the
-workbook's last ENDING BALANCE. The releases are recorded as filed by that user unless you pick
-someone else; the manager is the approver.
+workbook's last ENDING BALANCE. Everything is recorded as entered by that user.
 
 The same from the command line (`backend/src/services/import.service.ts` does the work for both):
 
 ```bash
 cd backend
-npm run import:workbook -- /path/to/workbook.xlsm --as <manager username> --user <username>   # dry run: report only
-npm run import:workbook -- /path/to/workbook.xlsm --as <manager username> --user <username> --section office --apply   # save
+npm run import:workbook -- /path/to/workbook.xlsm --user <username>   # dry run: report only
+npm run import:workbook -- /path/to/workbook.xlsm --user <username> --section office --apply   # save
 ```
 
 ### Clear test data before the real import
@@ -127,7 +128,7 @@ One Web Service from the repo's `Dockerfile`. Environment variables:
 | `CLIENT_ORIGIN` | the site's URL, e.g. `https://ebr-giveaways.onrender.com` |
 | `TRUST_PROXY` | leave empty (production trusts Render's one proxy) |
 
-Then run `npm run seed:admin` once against the production database for the manager's account.
+Then run `npm run seed:admin` once against the production database for the admin's account.
 
 ## Branches
 

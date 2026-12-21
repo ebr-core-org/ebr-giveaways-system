@@ -37,7 +37,7 @@ describe('items', () => {
     const encoder = await createUser();
     const res = await as(encoder).post('/api/items', { name: ' GY Cap  Blue ', typeDesign: 'cap', boxNo: '29', openingQuantity: 12 });
     expect(res.status).toBe(201);
-    expect(res.body.item).toMatchObject({ itemId: 'GA-00001', name: 'GY Cap Blue', typeDesign: 'CAP', boxNo: '29', balance: 12, available: 12 });
+    expect(res.body.item).toMatchObject({ itemId: 'GA-00001', name: 'GY Cap Blue', typeDesign: 'CAP', boxNo: '29', balance: 12 });
 
     const dup = await as(encoder).post('/api/items', { name: 'gy cap blue', typeDesign: 'Cap', boxNo: '29' });
     expect(dup.status).toBe(409);
@@ -56,38 +56,38 @@ describe('items', () => {
     expect(facets.boxes).toEqual(['7', '29']);
   });
 
-  it('only the manager sets low stock alerts and archives', async () => {
+  it('lets a user set low stock alerts and archive in their own stock', async () => {
     const encoder = await createUser();
-    const manager = await createUser({ role: 'admin' });
-    const id = (await as(encoder).post('/api/items', { name: 'Mug', typeDesign: 'MUG' })).body.item._id;
-    expect((await as(encoder).patch(`/api/items/${id}`, { lowStockThreshold: 3 })).status).toBe(403);
-    expect((await as(manager, 'giveaways', encoder).patch(`/api/items/${id}`, { lowStockThreshold: 3 })).body.item.lowStockThreshold).toBe(3);
-    expect((await as(encoder).post(`/api/items/${id}/archive`)).status).toBe(403);
-    expect((await as(manager, 'giveaways', encoder).post(`/api/items/${id}/archive`)).body.item.archivedAt).toBeTruthy();
+    const id = (await as(encoder).post('/api/items', { name: 'Mug', typeDesign: 'MUG', openingQuantity: 3 })).body.item._id;
+    expect((await as(encoder).patch(`/api/items/${id}`, { lowStockThreshold: 3 })).body.item.lowStockThreshold).toBe(3);
+    expect((await as(encoder).get('/api/items?stock=low')).body.total).toBe(1);
+    expect((await as(encoder).post(`/api/items/${id}/archive`)).body.item.archivedAt).toBeTruthy();
+    expect((await as(encoder).get('/api/items')).body.total).toBe(0);
+    expect((await as(encoder).post(`/api/items/${id}/restore`)).body.item.archivedAt).toBeNull();
   });
 });
 
 describe('users', () => {
-  it('the manager adds users; encoders cannot', async () => {
-    const manager = await createUser({ role: 'admin' });
+  it('the admin adds users; encoders cannot', async () => {
+    const admin = await createUser({ role: 'admin' });
     const encoder = await createUser();
     const body = { userId: 'maria', name: 'Maria', password: 'longenough', role: 'encoder' };
     expect((await as(encoder).post('/api/users', body)).status).toBe(403);
-    expect((await as(manager).post('/api/users', body)).status).toBe(201);
-    expect((await as(manager).post('/api/users', body)).status).toBe(409);
-    expect((await as(manager).post('/api/users', { ...body, userId: 'short', password: 'x' })).status).toBe(400);
+    expect((await as(admin).post('/api/users', body)).status).toBe(201);
+    expect((await as(admin).post('/api/users', body)).status).toBe(409);
+    expect((await as(admin).post('/api/users', { ...body, userId: 'short', password: 'x' })).status).toBe(400);
   });
 
-  it("a manager can't disable themselves or drop their own manager role", async () => {
-    const manager = await createUser({ role: 'admin' });
-    expect((await as(manager).patch(`/api/users/${manager.id}`, { isActive: false })).status).toBe(409);
-    expect((await as(manager).patch(`/api/users/${manager.id}`, { role: 'encoder' })).status).toBe(409);
+  it("an admin can't disable themselves or drop their own admin role", async () => {
+    const admin = await createUser({ role: 'admin' });
+    expect((await as(admin).patch(`/api/users/${admin.id}`, { isActive: false })).status).toBe(409);
+    expect((await as(admin).patch(`/api/users/${admin.id}`, { role: 'encoder' })).status).toBe(409);
   });
 
   it('a disabled user is signed out at once', async () => {
-    const manager = await createUser({ role: 'admin' });
+    const admin = await createUser({ role: 'admin' });
     const encoder = await createUser();
-    await as(manager).patch(`/api/users/${encoder.id}`, { isActive: false });
+    await as(admin).patch(`/api/users/${encoder.id}`, { isActive: false });
     expect((await as(encoder).get('/api/items')).status).toBe(401);
   });
 });

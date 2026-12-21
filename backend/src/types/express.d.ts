@@ -7,7 +7,7 @@ declare global {
     interface Request {
       // The signed-in user (requireAuth).
       user?: InstanceType<typeof User>;
-      // Whose stock the request reads and writes (requireAuth): the user's own, or for the manager
+      // Whose stock the request reads and writes (requireAuth): the user's own, or for the admin
       // the user they picked (X-Owner header).
       owner?: InstanceType<typeof User>;
       // Which of the owner's sections (X-Section header).

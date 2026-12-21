@@ -12,8 +12,8 @@ import ItemFormPanel from './ItemFormPanel'
 import ReceivePanel from '../stock/ReceivePanel'
 
 const STOCK_OPTIONS = [
-  { value: 'in', label: 'Available' },
-  { value: 'out', label: 'None available' },
+  { value: 'in', label: 'In stock' },
+  { value: 'out', label: 'Out of stock' },
   { value: 'low', label: 'Low stock' },
 ]
 const SORT_OPTIONS = [
@@ -65,7 +65,7 @@ export default function ItemsPage() {
         <header className="page-header">
           <div>
             <h1>Items</h1>
-            <p>Every item, where it's kept, and how many can still be released.</p>
+            <p>Every item, where it's kept, and how many are left.</p>
           </div>
           <div className="page-actions">
             <Button variant="secondary" onClick={() => set({ panel: 'receive', open: null }, { keepPage: true })}>
@@ -113,8 +113,6 @@ export default function ItemsPage() {
                 <th>Type</th>
                 <th>Box</th>
                 <th className="num">On hand</th>
-                <th className="num">Pending</th>
-                <th className="num">Available</th>
                 <th>Last entry</th>
               </tr>
             </thead>
@@ -133,11 +131,9 @@ export default function ItemsPage() {
                   </td>
                   <td>{item.typeDesign || '—'}</td>
                   <td>{item.boxNo || '—'}</td>
-                  <td className="num">{formatNumber(item.balance)}</td>
-                  <td className="num muted">{item.pending ? formatNumber(item.pending) : '—'}</td>
                   <td className="num">
-                    <strong className={item.available <= 0 ? 'text-danger' : item.lowStockThreshold != null && item.available <= item.lowStockThreshold ? 'text-warning' : ''}>
-                      {formatNumber(item.available)}
+                    <strong className={item.balance <= 0 ? 'text-danger' : item.lowStockThreshold != null && item.balance <= item.lowStockThreshold ? 'text-warning' : ''}>
+                      {formatNumber(item.balance)}
                     </strong>
                   </td>
                   <td className="muted">{formatDate(item.lastTransactionDate)}</td>
@@ -145,14 +141,14 @@ export default function ItemsPage() {
               ))}
               {list.data && list.data.rows.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="empty">
+                  <td colSpan={6} className="empty">
                     No items match these filters.
                   </td>
                 </tr>
               )}
               {!list.data && list.isLoading && (
                 <tr>
-                  <td colSpan={8} className="empty">
+                  <td colSpan={6} className="empty">
                     Loading…
                   </td>
                 </tr>

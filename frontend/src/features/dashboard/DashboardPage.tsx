@@ -25,7 +25,6 @@ function CardHeader({ title, count, to }: { title: string; count?: number; to: s
 
 export default function DashboardPage() {
   const { user } = useAuth()
-  const isAdmin = user!.role === 'admin'
   const { data, error, isLoading } = useQuery(dashboard, [], { refreshMs: 60_000 })
 
   return (
@@ -42,10 +41,6 @@ export default function DashboardPage() {
         {data && (
           <>
             <div className="stat-cards">
-              <Link to="/releases" className={`stat-card ${data.pendingCount ? 'is-attention' : ''}`}>
-                <span className="stat-card-value">{formatNumber(data.pendingCount)}</span>
-                <span className="stat-card-label">{isAdmin ? 'Waiting for your approval' : 'Waiting for approval'}</span>
-              </Link>
               <Link to="/reports" className="stat-card">
                 <span className="stat-card-value">{formatNumber(data.releasedThisMonth)}</span>
                 <span className="stat-card-label">Pieces released this month</span>
@@ -60,50 +55,10 @@ export default function DashboardPage() {
               </Link>
             </div>
 
-            {/* To act on (left), what went out lately (right). One column on narrow screens. */}
+            {/* What went out lately, and what is running low. One column on narrow screens. */}
             <div className="dashboard-grid">
-              <div className="dashboard-column">
-                <section className="card">
-                  <CardHeader title="Waiting for approval" count={data.pendingCount} to="/releases" />
-                  {data.pending.length === 0 ? (
-                    <p className="muted">Nothing is waiting.</p>
-                  ) : (
-                    <ul className="list-plain list-divided">
-                      {data.pending.map((r) => (
-                        <li key={r._id}>
-                          <Link to={`/releases?open=${r._id}`}>
-                            <strong>{r.releaseNo}</strong> · {r.recipient}
-                          </Link>
-                          <div className="small muted">
-                            {linesText(r)} · filed by {r.createdBy?.name} on {formatDate(r.createdAt)}
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </section>
-
-                <section className="card">
-                  <CardHeader title="Low stock" count={data.lowStock.length} to="/items?stock=low" />
-                  {data.lowStock.length === 0 ? (
-                    <p className="muted">No items are at or below their alert level.</p>
-                  ) : (
-                    <ul className="list-plain list-divided">
-                      {data.lowStock.map((item) => (
-                        <li key={item._id}>
-                          <Link to={`/items?open=${item._id}`}>{item.name}</Link>
-                          <div className="small muted">
-                            {formatNumber(item.available)} available · alert at {item.lowStockThreshold} · Box {item.boxNo || '—'}
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </section>
-              </div>
-
               <section className="card">
-                <CardHeader title="Recently released" to="/releases?tab=approved" />
+                <CardHeader title="Recently released" to="/releases" />
                 {data.recent.length === 0 ? (
                   <p className="muted">Nothing released yet.</p>
                 ) : (
@@ -115,6 +70,24 @@ export default function DashboardPage() {
                         </Link>
                         <div className="small muted">
                           {linesText(r)} · {formatDate(r.date)}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+
+              <section className="card">
+                <CardHeader title="Low stock" count={data.lowStock.length} to="/items?stock=low" />
+                {data.lowStock.length === 0 ? (
+                  <p className="muted">No items are at or below their alert level.</p>
+                ) : (
+                  <ul className="list-plain list-divided">
+                    {data.lowStock.map((item) => (
+                      <li key={item._id}>
+                        <Link to={`/items?open=${item._id}`}>{item.name}</Link>
+                        <div className="small muted">
+                          {formatNumber(item.balance)} left · alert at {item.lowStockThreshold} · Box {item.boxNo || '—'}
                         </div>
                       </li>
                     ))}

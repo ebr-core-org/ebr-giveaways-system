@@ -7,9 +7,6 @@ import {
   createRelease,
   listReleases,
   getRelease,
-  approveRelease,
-  rejectRelease,
-  cancelRelease,
   voidRelease,
 } from '../controllers/releases.controller';
 import { summary, movement, released } from '../controllers/reports.controller';
@@ -20,7 +17,7 @@ import { listOwners } from '../controllers/owners.controller';
 import { importFile } from '../controllers/import.controller';
 import { requireAuth, requireAdmin } from '../middleware/auth';
 
-// Every API route in one place. Signed in: requireAuth. Manager only: requireAdmin.
+// Every API route in one place. Signed in: requireAuth. Admin only: requireAdmin.
 const api = Router();
 
 api.get('/health', getHealth);
@@ -35,7 +32,7 @@ api.patch('/users/:id', requireAuth, requireAdmin, updateUser);
 api.post('/users/:id/password', requireAuth, requireAdmin, resetPassword);
 api.post('/users/:id/unlock', requireAuth, requireAdmin, unlockUser);
 
-// Whose stock the manager can open (the sidebar's picker).
+// Whose stock the admin can open (the sidebar's picker).
 api.get('/owners', requireAuth, requireAdmin, listOwners);
 
 api.get('/items', requireAuth, listItems);
@@ -43,21 +40,18 @@ api.get('/items/facets', requireAuth, itemFacets);
 api.get('/items/:id', requireAuth, getItem);
 api.post('/items', requireAuth, createItem);
 api.patch('/items/:id', requireAuth, updateItem);
-api.post('/items/:id/archive', requireAuth, requireAdmin, archiveItem);
-api.post('/items/:id/restore', requireAuth, requireAdmin, restoreItem);
+api.post('/items/:id/archive', requireAuth, archiveItem);
+api.post('/items/:id/restore', requireAuth, restoreItem);
 
 api.get('/stock', requireAuth, listEntries);
 api.post('/stock/receive', requireAuth, receiveStock);
 api.post('/stock/count', requireAuth, countStock);
-api.delete('/stock/:id', requireAuth, requireAdmin, rollbackEntry);
+api.delete('/stock/:id', requireAuth, rollbackEntry);
 
 api.get('/releases', requireAuth, listReleases);
 api.post('/releases', requireAuth, createRelease);
 api.get('/releases/:id', requireAuth, getRelease);
-api.post('/releases/:id/approve', requireAuth, requireAdmin, approveRelease);
-api.post('/releases/:id/reject', requireAuth, requireAdmin, rejectRelease);
-api.post('/releases/:id/cancel', requireAuth, cancelRelease);
-api.post('/releases/:id/void', requireAuth, requireAdmin, voidRelease);
+api.post('/releases/:id/void', requireAuth, voidRelease);
 
 api.get('/reports/summary', requireAuth, summary);
 api.get('/reports/movement', requireAuth, movement);

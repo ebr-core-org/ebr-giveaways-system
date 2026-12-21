@@ -20,7 +20,7 @@ function parsePassword(value: unknown) {
   return password;
 }
 
-// GET /api/users — every account, for the manager's Users page.
+// GET /api/users — every account, for the admin's Users page.
 export async function listUsers(req: Request, res: Response) {
   const users = await User.find().sort({ name: 1, userId: 1 }).select('userId name role isActive lastLoginAt createdAt').lean();
   // lockedUntil: when a user locked out by wrong passwords may try again, or null.
@@ -54,7 +54,7 @@ export async function createUser(req: Request, res: Response) {
 }
 
 // PATCH /api/users/:id { name?, role?, isActive? }. No one can disable their own account or
-// take away their own manager role, so there is always an active manager.
+// take away their own admin role, so there is always an active admin.
 export async function updateUser(req: Request, res: Response) {
   const id = parseObjectId(req.params.id, 'User');
   const body = req.body ?? {};
@@ -71,7 +71,7 @@ export async function updateUser(req: Request, res: Response) {
   }
   if (body.role !== undefined) {
     if (!isRole(body.role)) throw new HttpError(400, `Role must be one of: ${ROLES.join(', ')}`);
-    if (self && body.role !== 'admin') throw new HttpError(409, "You can't remove your own manager role.");
+    if (self && body.role !== 'admin') throw new HttpError(409, "You can't remove your own admin role.");
     updates.role = body.role;
   }
   if (body.isActive !== undefined) {
@@ -93,7 +93,7 @@ export async function updateUser(req: Request, res: Response) {
   res.json({ user });
 }
 
-// POST /api/users/:id/password { password } — the manager sets a new password for a user.
+// POST /api/users/:id/password { password } — the admin sets a new password for a user.
 export async function resetPassword(req: Request, res: Response) {
   const id = parseObjectId(req.params.id, 'User');
   const password = parsePassword(req.body?.password);

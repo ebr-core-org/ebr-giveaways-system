@@ -1,14 +1,13 @@
 import type { Request, Response } from 'express';
 import Item from '../models/Item';
 import Transaction from '../models/Transaction';
-import Release from '../models/Release';
 import HttpError from '../utils/httpError';
 import { allWordsFilter, parseObjectId, parsePage, parsePastDay, parseWholeNumber, today } from '../utils/parse';
 import { inTransaction } from '../utils/db';
 import { nextId } from '../services/ids.service';
 import { diff, itemTarget, record } from '../services/audit.service';
 import { settleItems } from '../services/stock.service';
-import { isAdmin, scopeOf } from '../middleware/auth';
+import { scopeOf } from '../middleware/auth';
 
 const { ACTIVE, tidy, tidyUpper } = Item;
 const EDITABLE = ['name', 'typeDesign', 'boxNo', 'notes', 'lowStockThreshold'];
@@ -19,8 +18,8 @@ const SORTS: Record<string, Record<string, 1 | -1>> = {
   recent: { lastTransactionDate: -1, updatedAt: -1 },
 };
 
-// The item fields sent in a create or edit, checked. Only the manager sets the low stock alert.
-function parseItemFields(req: Request, body: Record<string, unknown>, { partial }: { partial: boolean }) {
+// The item fields sent in a create or edit, checked.
+function parseItemFields(body: Record<string, unknown>, { partial }: { partial: boolean }) {
   const fields: Record<string, unknown> = {};
   if (!partial || body.name !== undefined) {
     const name = tidy(body.name);
@@ -31,7 +30,6 @@ function parseItemFields(req: Request, body: Record<string, unknown>, { partial 
     if (body[field] !== undefined) fields[field] = String(body[field] ?? '');
   }
   if (body.lowStockThreshold !== undefined) {
-    if (!isAdmin(req)) throw new HttpError(403, 'Only the manager sets low stock alerts');
     fields.lowStockThreshold =
       body.lowStockThreshold === null || body.lowStockThreshold === '' ? null : parseWholeNumber(body.lowStockThreshold, 'Low stock threshold');
   }
@@ -66,12 +64,11 @@ export async function listItems(req: Request, res: Response) {
   if (search) filter.$and = search.$and;
   if (req.query.type) filter.typeDesign = tidyUpper(req.query.type);
   if (req.query.box) filter.boxNo = tidy(req.query.box);
-  // Available = balance − pending.
-  if (req.query.stock === 'in') filter.$expr = { $gt: [{ $subtract: ['$balance', '$pending'] }, 0] };
-  if (req.query.stock === 'out') filter.$expr = { $lte: [{ $subtract: ['$balance', '$pending'] }, 0] };
+  if (req.query.stock === 'in') filter.balance = { $gt: 0 };
+  if (req.query.stock === 'out') filter.balance = { $lte: 0 };
   if (req.query.stock === 'low') {
     filter.lowStockThreshold = { $ne: null };
-    filter.$expr = { $lte: [{ $subtract: ['$balance', '$pending'] }, '$lowStockThreshold'] };
+    filter.$expr = { $lte: ['$balance', '$lowStockThreshold'] };
   }
   const sort = SORTS[String(req.query.sort)] ?? SORTS.name;
 
@@ -96,26 +93,22 @@ export async function itemFacets(req: Request, res: Response) {
   });
 }
 
-// GET /api/items/:id — the item, its whole ledger (stock card) and its pending requests.
+// GET /api/items/:id — the item and its whole ledger (stock card).
 export async function getItem(req: Request, res: Response) {
   const item = await ownItem(req);
-  const id = item._id;
-  const [entries, pending] = await Promise.all([
-    Transaction.find({ item: id })
-      .sort(Transaction.LEDGER_ORDER)
-      .populate('createdBy', 'name userId')
-      .populate('release', 'releaseNo recipient refNo requestedBy reason')
-      .lean(),
-    Release.find({ status: 'pending', 'lines.item': id }).sort({ createdAt: 1 }).populate('createdBy', 'name userId').lean(),
-  ]);
-  res.json({ item, entries, pending });
+  const entries = await Transaction.find({ item: item._id })
+    .sort(Transaction.LEDGER_ORDER)
+    .populate('createdBy', 'name userId')
+    .populate('release', 'releaseNo recipient refNo requestedBy reason')
+    .lean();
+  res.json({ item, entries });
 }
 
 // POST /api/items { name, typeDesign, boxNo, notes, lowStockThreshold?, openingQuantity?, date?, source? }
 // An opening quantity is saved as the item's first IN entry.
 export async function createItem(req: Request, res: Response) {
   const body = req.body ?? {};
-  const fields = parseItemFields(req, body, { partial: false });
+  const fields = parseItemFields(body, { partial: false });
   const opening = body.openingQuantity === undefined || body.openingQuantity === '' ? 0 : parseWholeNumber(body.openingQuantity, 'Opening quantity');
   const date = body.date ? parsePastDay(body.date) : today();
   // Archived items count too: their name, type and box stay taken until they're restored or renamed.
@@ -141,7 +134,7 @@ export async function createItem(req: Request, res: Response) {
 // PATCH /api/items/:id { name?, typeDesign?, boxNo?, notes?, lowStockThreshold? }
 export async function updateItem(req: Request, res: Response) {
   const item = await ownItem(req);
-  const fields = parseItemFields(req, req.body ?? {}, { partial: true });
+  const fields = parseItemFields(req.body ?? {}, { partial: true });
   const before = item.toObject() as unknown as Record<string, unknown>;
   item.set(fields);
   const after = item.toObject() as unknown as Record<string, unknown>;
@@ -154,12 +147,10 @@ export async function updateItem(req: Request, res: Response) {
   res.json({ item });
 }
 
-// POST /api/items/:id/archive and /restore (manager). Archived items are hidden and take no new
-// entries; an item that pending requests still hold can't be archived.
+// POST /api/items/:id/archive and /restore. Archived items are hidden and take no new entries.
 export async function archiveItem(req: Request, res: Response) {
   const item = await ownItem(req);
   if (item.archivedAt) return res.json({ item });
-  if (item.pending > 0) throw new HttpError(409, 'Pending release requests still hold this item. Approve, reject or cancel them first.');
   item.set({ archivedAt: new Date(), archivedBy: req.user!._id });
   await item.save();
   await record(req, { action: 'item.archive', target: itemTarget(item) });

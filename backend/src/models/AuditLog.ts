@@ -18,12 +18,13 @@ const ACTIONS = [
   'stock.count',
   'stock.rollback',
   'release.create',
-  'release.approve',
-  'release.reject',
-  'release.cancel',
   'release.void',
   'report.export',
   'import.workbook',
+  // From when releases needed approval. No longer recorded; listed so the old entries still filter.
+  'release.approve',
+  'release.reject',
+  'release.cancel',
 ] as const;
 
 const TARGET_TYPES = ['item', 'user', 'transaction', 'release'] as const;

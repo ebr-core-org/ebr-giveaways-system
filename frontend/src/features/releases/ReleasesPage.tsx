@@ -6,22 +6,18 @@ import Pagination from '../../components/ui/Pagination'
 import StatusPill from '../../components/ui/StatusPill'
 import { releases } from '../../api/endpoints'
 import { useQuery } from '../../hooks/useQuery'
-import { useAuth } from '../auth/useAuth'
 import { formatDate, formatNumber } from '../../utils/format'
 import ReleasePanel from './ReleasePanel'
 import NewReleasePanel from './NewReleasePanel'
 
 const TABS = [
-  { value: 'pending', label: 'Waiting for approval', statuses: ['pending'] },
-  { value: 'approved', label: 'Released', statuses: ['approved'] },
-  { value: 'closed', label: 'Rejected, cancelled or voided', statuses: ['rejected', 'cancelled', 'voided'] },
+  { value: 'released', label: 'Released', statuses: ['released'] },
+  { value: 'voided', label: 'Voided', statuses: ['voided'] },
   { value: 'all', label: 'All', statuses: [] },
 ]
 
-// Release requests and released giveaways. ?open=<id> shows one; ?new=1 (or an item ID) opens the form.
+// What went out, and to whom. ?open=<id> shows one; ?new=1 (or an item ID) opens the form.
 export default function ReleasesPage() {
-  const { user } = useAuth()
-  const isAdmin = user!.role === 'admin'
   const [params, setParams] = useSearchParams()
   const tab = TABS.find((t) => t.value === params.get('tab')) ?? TABS[0]
   const search = params.get('search') ?? ''
@@ -51,16 +47,16 @@ export default function ReleasesPage() {
         <header className="page-header">
           <div>
             <h1>Releases</h1>
-            <p>{isAdmin ? 'Approve requests, or release items directly.' : 'Request items; the manager approves them before they go out.'}</p>
+            <p>What went out, who received it, and why.</p>
           </div>
           <div className="page-actions">
-            <Button onClick={() => set({ new: '1', open: null }, { keepPage: true })}>{isAdmin ? 'New release' : 'New request'}</Button>
+            <Button onClick={() => set({ new: '1', open: null }, { keepPage: true })}>New release</Button>
           </div>
         </header>
 
         <div className="tabs" role="tablist">
           {TABS.map((t) => (
-            <button key={t.value} type="button" role="tab" className="tab" aria-selected={t.value === tab.value} onClick={() => set({ tab: t.value === 'pending' ? null : t.value })}>
+            <button key={t.value} type="button" role="tab" className="tab" aria-selected={t.value === tab.value} onClick={() => set({ tab: t.value === TABS[0].value ? null : t.value })}>
               {t.label}
             </button>
           ))}
@@ -70,7 +66,7 @@ export default function ReleasesPage() {
           <TextField
             className="toolbar-search"
             label="Search"
-            placeholder="Release no., recipient, DR/OR no., requested by"
+            placeholder="Release no., recipient, DR/OR no., requested or approved by"
             defaultValue={search}
             onChange={(e) => {
               const value = e.target.value
@@ -94,7 +90,7 @@ export default function ReleasesPage() {
                 <th className="num">Pcs</th>
                 <th>Reason</th>
                 <th>Status</th>
-                <th>Filed by</th>
+                <th>Approved by</th>
               </tr>
             </thead>
             <tbody>
@@ -116,13 +112,13 @@ export default function ReleasesPage() {
                   <td>
                     <StatusPill status={r.status} />
                   </td>
-                  <td className="muted">{r.createdBy?.name}</td>
+                  <td className="muted">{r.approvedBy || '—'}</td>
                 </tr>
               ))}
               {list.data && list.data.releases.length === 0 && (
                 <tr>
                   <td colSpan={8} className="empty">
-                    {tab.value === 'pending' ? 'Nothing is waiting for approval.' : 'No releases match.'}
+                    No releases match.
                   </td>
                 </tr>
               )}
@@ -146,7 +142,7 @@ export default function ReleasesPage() {
           onClose={closePanel}
           onSaved={(release) => {
             list.reload()
-            set({ new: null, open: release._id, tab: release.status === 'pending' ? null : 'approved' }, { keepPage: true })
+            set({ new: null, open: release._id, tab: null }, { keepPage: true })
           }}
         />
       )}

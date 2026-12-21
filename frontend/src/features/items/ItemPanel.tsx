@@ -8,18 +8,15 @@ import { items as itemsApi, stock } from '../../api/endpoints'
 import { getErrorMessage } from '../../api/client'
 import type { Entry } from '../../api/types'
 import { useQuery } from '../../hooks/useQuery'
-import { useAuth } from '../auth/useAuth'
 import { formatDate, formatNumber } from '../../utils/format'
 import { entryDetails } from '../../utils/entries'
 import ItemFormPanel from './ItemFormPanel'
 import CountPanel from '../stock/CountPanel'
 import ReceivePanel from '../stock/ReceivePanel'
 
-// One item: its details, what can be released, its stock card (every entry with the balance
-// after it), and the requests holding it. Edit, receive, count and archive from here.
+// One item: its details and its stock card (every entry with the
+// balance after it). Edit, receive, count and archive from here.
 export default function ItemPanel({ id, onClose, onChanged }: { id: string; onClose: () => void; onChanged: () => void }) {
-  const { user } = useAuth()
-  const isAdmin = user!.role === 'admin'
   const { data, error, reload } = useQuery(() => itemsApi.get(id), [id])
   const facets = useQuery(itemsApi.facets, [])
   const [mode, setMode] = useState<'view' | 'edit' | 'count' | 'receive'>('view')
@@ -85,12 +82,6 @@ export default function ItemPanel({ id, onClose, onChanged }: { id: string; onCl
             <dd>
               <strong>{formatNumber(item.balance)}</strong>
             </dd>
-            <dt>Held by requests</dt>
-            <dd>{formatNumber(item.pending)}</dd>
-            <dt>Available to release</dt>
-            <dd>
-              <strong>{formatNumber(item.available)}</strong>
-            </dd>
             {item.lowStockThreshold != null && (
               <>
                 <dt>Low stock alert</dt>
@@ -105,24 +96,10 @@ export default function ItemPanel({ id, onClose, onChanged }: { id: string; onCl
             )}
           </dl>
 
-          {!item.archivedAt && item.available > 0 && (
+          {!item.archivedAt && item.balance > 0 && (
             <p style={{ marginTop: 'var(--space-4)' }}>
               <Link to={`/releases?new=${item._id}`}>Release this item →</Link>
             </p>
-          )}
-
-          {data.pending.length > 0 && (
-            <>
-              <h3 className="section-title">Waiting for approval</h3>
-              <ul className="list-plain small">
-                {data.pending.map((r) => (
-                  <li key={r._id}>
-                    <Link to={`/releases?open=${r._id}`}>{r.releaseNo}</Link> · {r.recipient} ·{' '}
-                    {r.lines.find((l) => (typeof l.item === 'string' ? l.item : l.item._id) === item._id)?.quantity} pcs
-                  </li>
-                ))}
-              </ul>
-            </>
           )}
 
           <h3 className="section-title">Stock card</h3>
@@ -135,7 +112,7 @@ export default function ItemPanel({ id, onClose, onChanged }: { id: string; onCl
                   <th className="num">Qty</th>
                   <th className="num">Balance</th>
                   <th>Details</th>
-                  {isAdmin && <th />}
+                  <th />
                 </tr>
               </thead>
               <tbody>
@@ -151,20 +128,18 @@ export default function ItemPanel({ id, onClose, onChanged }: { id: string; onCl
                       {entryDetails(entry)}
                       {entry.createdBy && <div className="muted">by {entry.createdBy.name}</div>}
                     </td>
-                    {isAdmin && (
-                      <td>
-                        {entry.type !== 'OUT' && (
-                          <Button variant="ghost" size="sm" onClick={() => setRollback(entry)}>
-                            Roll back
-                          </Button>
-                        )}
-                      </td>
-                    )}
+                    <td>
+                      {entry.type !== 'OUT' && (
+                        <Button variant="ghost" size="sm" onClick={() => setRollback(entry)}>
+                          Roll back
+                        </Button>
+                      )}
+                    </td>
                   </tr>
                 ))}
                 {data.entries.length === 0 && (
                   <tr>
-                    <td colSpan={isAdmin ? 6 : 5} className="empty">
+                    <td colSpan={6} className="empty">
                       No entries yet.
                     </td>
                   </tr>
@@ -173,19 +148,17 @@ export default function ItemPanel({ id, onClose, onChanged }: { id: string; onCl
             </table>
           </div>
 
-          {isAdmin && (
-            <p style={{ marginTop: 'var(--space-5)' }}>
-              {item.archivedAt ? (
-                <Button variant="secondary" isLoading={isBusy} onClick={() => run(() => itemsApi.restore(item._id))}>
-                  Restore item
-                </Button>
-              ) : (
-                <Button variant="ghost" isLoading={isBusy} onClick={() => run(() => itemsApi.archive(item._id))}>
-                  Archive item
-                </Button>
-              )}
-            </p>
-          )}
+          <p style={{ marginTop: 'var(--space-5)' }}>
+            {item.archivedAt ? (
+              <Button variant="secondary" isLoading={isBusy} onClick={() => run(() => itemsApi.restore(item._id))}>
+                Restore item
+              </Button>
+            ) : (
+              <Button variant="ghost" isLoading={isBusy} onClick={() => run(() => itemsApi.archive(item._id))}>
+                Archive item
+              </Button>
+            )}
+          </p>
         </>
       )}
 

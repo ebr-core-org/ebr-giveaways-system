@@ -18,7 +18,7 @@ const TYPES: { value: string; label: string; actions: readonly string[] }[] = [
 ];
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-// GET /api/audit?type=&owner=&section=&from=&to=&search=&page=&limit= — the manager's Activity page.
+// GET /api/audit?type=&owner=&section=&from=&to=&search=&page=&limit= — the admin's Activity page.
 export async function listAuditLog(req: Request, res: Response) {
   const { page, limit, skip } = parsePage(req.query, { defaultLimit: 50, maxLimit: 100 });
   const filter: Record<string, any> = {};

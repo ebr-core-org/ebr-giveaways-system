@@ -1,10 +1,9 @@
 import mongoose from 'mongoose';
 import { SECTIONS } from '../config/sections';
 
-// The stock ledger. IN adds stock (received). OUT takes it away, and only comes from an approved
-// release (models/Release.ts). ADJUST is a physical count: it sets the balance to what was
-// counted (services/stock.service.ts). Release requests waiting for approval are not in the
-// ledger: they only hold stock (Item.pending).
+// The stock ledger. IN adds stock (received). OUT takes it away, and only comes from a
+// release (models/Release.ts). ADJUST is a physical count: it sets the balance to what was counted
+// (services/stock.service.ts).
 const TYPES = ['IN', 'OUT', 'ADJUST'] as const;
 
 const transactionSchema = new mongoose.Schema(
@@ -37,8 +36,10 @@ const transactionSchema = new mongoose.Schema(
       validate: { validator: Number.isInteger, message: 'Physical count must be a whole number' },
     },
     adjustment: Number,
-    // IN: who or where it came from ("Goodyear promo kit", "BRR#46980").
+    // IN: who or where it came from ("Goodyear promo kit").
     source: { type: String, default: '', trim: true, maxlength: 120 },
+    // IN: its BRR number, if any. (A release has its own DR / OR number.)
+    refNo: { type: String, default: '', trim: true, maxlength: 40 },
     // OUT: the release it belongs to.
     release: { type: mongoose.Schema.Types.ObjectId, ref: 'Release' },
     notes: { type: String, default: '', trim: true, maxlength: 300 },

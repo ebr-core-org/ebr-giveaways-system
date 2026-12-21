@@ -11,5 +11,5 @@ export function entryDetails(entry: Entry) {
     const sign = (entry.adjustment ?? 0) > 0 ? '+' : ''
     return `Counted ${formatNumber(entry.countedQuantity)} (${sign}${formatNumber(entry.adjustment)})${entry.notes ? ` · ${entry.notes}` : ''}`
   }
-  return [entry.source, entry.notes].filter(Boolean).join(' · ')
+  return [entry.source, entry.refNo, entry.notes].filter(Boolean).join(' · ')
 }

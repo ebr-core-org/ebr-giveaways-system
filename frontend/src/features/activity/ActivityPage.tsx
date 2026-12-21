@@ -23,13 +23,14 @@ const ACTION_LABELS: Record<string, string> = {
   'stock.receive': 'Received stock',
   'stock.count': 'Counted stock',
   'stock.rollback': 'Rolled back entry',
-  'release.create': 'Filed release',
-  'release.approve': 'Approved release',
-  'release.reject': 'Rejected release',
-  'release.cancel': 'Cancelled release',
+  'release.create': 'Released items',
   'release.void': 'Voided release',
   'report.export': 'Downloaded report',
   'import.workbook': 'Imported workbook',
+  // From when releases needed approval.
+  'release.approve': 'Approved release',
+  'release.reject': 'Rejected release',
+  'release.cancel': 'Cancelled release',
 }
 
 const timeFormat = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' })
@@ -42,11 +43,11 @@ function summary(entry: AuditEntry) {
   if (d.quantity) return `${d.quantity} pcs${d.source ? ` from ${d.source}` : ''}`
   if (d.countedQuantity !== undefined) return `Counted ${d.countedQuantity}`
   if (d.report) return String(d.report)
-  if (entry.action === 'import.workbook') return `${d.items} items, ${d.stockIns} stock-in entries, ${d.releases} releases; filed by ${d.filedBy}`
+  if (entry.action === 'import.workbook') return `${d.items} items, ${d.stockIns} stock-in entries, ${d.releases} releases`
   return ''
 }
 
-// Who did what, and when (manager only). Entries are kept for a year.
+// Who did what, and when (admin only). Entries are kept for a year.
 export default function ActivityPage() {
   const [params, setParams] = useSearchParams()
   const { owners } = useSection()

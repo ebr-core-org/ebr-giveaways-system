@@ -62,27 +62,6 @@ cd frontend && npm test     # components, in a simulated browser
 
 CI runs both, plus type checks, lint and the production build, on every PR to `main` and every push to `main`.
 
-## Sections on an existing database
-
-Data saved before sections existed has no section. Put it in Giveaways once (dry run first):
-
-```bash
-cd backend
-npm run migrate:sections               # dry run: report only
-npm run migrate:sections -- --apply    # save
-```
-
-## Owners on an existing database
-
-Data saved before each user had their own stock has no owner, so nobody sees it. Either clear it
-(below, `--user all`), or give each section's data to a user (dry run first):
-
-```bash
-cd backend
-npm run migrate:owners -- --giveaways <username> --office <username>            # dry run: report only
-npm run migrate:owners -- --giveaways <username> --office <username> --apply    # save
-```
-
 ## Bring over the old workbook
 
 The admin's **Import** page (sidebar) reads a workbook's Inventory sheet (the

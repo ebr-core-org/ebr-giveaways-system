@@ -35,8 +35,8 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
 type UserDoc = InstanceType<typeof User>;
 
 // Whose stock the request works in. An encoder only ever their own, whatever the header says. The
-// manager: the user the app sends (X-Owner), or their own without one. An unknown user is refused,
-// not replaced by the manager, so nothing is saved in the wrong person's stock.
+// admin: the user the app sends (X-Owner), or their own without one. An unknown user is refused,
+// not replaced by the admin, so nothing is saved in the wrong person's stock.
 async function ownerFor(user: UserDoc, asked: string | undefined): Promise<UserDoc> {
   if (user.role !== 'admin' || !asked || asked === user.id) return user;
   const owner = mongoose.isValidObjectId(asked) ? await User.findById(asked) : null;
@@ -52,7 +52,6 @@ export function requireRole(...roles: Role[]) {
 }
 
 export const requireAdmin = requireRole('admin');
-export const isAdmin = (req: Request) => req.user?.role === 'admin';
 
 // One user's section. Spread it into every query for, and new record of, items, releases and
 // stock entries.

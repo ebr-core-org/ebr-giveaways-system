@@ -214,11 +214,6 @@
   gap: var(--space-5);
 }
 
-.dashboard-column {
-  display: grid;
-  gap: var(--space-5);
-}
-
 @media (max-width: 1000px) {
   .dashboard-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -314,25 +309,14 @@
   border-radius: var(--radius-full);
 }
 
-.status-pending {
-  color: var(--color-warning);
-  background: var(--color-warning-soft);
-}
-
-.status-approved {
+.status-released {
   color: var(--color-success);
   background: var(--color-success-soft);
 }
 
-.status-rejected,
 .status-voided {
   color: var(--color-danger);
   background: var(--color-danger-soft);
-}
-
-.status-cancelled {
-  color: var(--color-text-muted);
-  background: var(--color-bg-subtle);
 }
 
 /* Forms inside side panels. */

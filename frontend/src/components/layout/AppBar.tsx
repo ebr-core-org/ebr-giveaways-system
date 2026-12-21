@@ -75,7 +75,7 @@ export default function AppBar({ isNavOpen = false, onMenuClick, onNavigate }: A
         </button>
         <Link to="/" className="app-bar-brand" onClick={onNavigate}>
           <Logo size="sm" />
-          {/* "EBR Giveaways", or "EBR Giveaways · Maria Cruz" when the manager has someone's stock open. */}
+          {/* "EBR Giveaways", or "EBR Giveaways · Maria Cruz" when the admin has someone's stock open. */}
           <span>
             EBR {sectionLabel(section)}
             {otherOwner && ` · ${otherOwner.name}`}

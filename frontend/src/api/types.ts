@@ -16,14 +16,13 @@ export interface User {
   lockedUntil?: string | null
 }
 
-// A user whose stock the manager can open, with the requests waiting in each section.
+// A user whose stock the admin can open.
 export interface Owner {
   _id: string
   userId: string
   name: string
   role: Role
   isActive: boolean
-  pending: Record<Section, number>
 }
 
 export interface UserRef {
@@ -41,15 +40,13 @@ export interface Item {
   notes: string
   lowStockThreshold: number | null
   balance: number
-  pending: number
-  available: number
   transactionCount: number
   lastTransactionDate: string | null
   lastTransactionType: EntryType | null
   archivedAt: string | null
 }
 
-export type ItemRef = Pick<Item, '_id' | 'itemId' | 'name' | 'typeDesign' | 'boxNo'> & Partial<Pick<Item, 'balance' | 'pending'>>
+export type ItemRef = Pick<Item, '_id' | 'itemId' | 'name' | 'typeDesign' | 'boxNo'> & Partial<Pick<Item, 'balance'>>
 
 export type EntryType = 'IN' | 'OUT' | 'ADJUST'
 
@@ -62,6 +59,7 @@ export interface Entry {
   countedQuantity?: number
   adjustment?: number
   source: string
+  refNo?: string
   notes: string
   endingBalance: number
   release?: Pick<Release, '_id' | 'releaseNo' | 'recipient' | 'refNo' | 'requestedBy' | 'reason'> | null
@@ -69,7 +67,7 @@ export interface Entry {
   createdAt: string
 }
 
-export type ReleaseStatus = 'pending' | 'approved' | 'rejected' | 'cancelled' | 'voided'
+export type ReleaseStatus = 'released' | 'voided'
 
 export interface ReleaseLine {
   item: ItemRef
@@ -85,17 +83,15 @@ export interface Release {
   recipient: string
   refNo: string
   requestedBy: string
+  approvedBy: string
   reason: string
   notes: string
   date: string
   createdBy: UserRef
   createdAt: string
-  decidedBy?: UserRef | null
-  decidedAt?: string | null
-  selfApproved: boolean
   voidedBy?: UserRef | null
   voidedAt?: string | null
-  decisionNote: string
+  voidNote: string
 }
 
 export interface Page<T> {

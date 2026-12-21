@@ -28,7 +28,7 @@ const itemSchema = new mongoose.Schema(
     // Where it is stored: the box or plastic number ("47", "Uniform"). Can change when stock is moved.
     boxNo: { type: String, default: '', maxlength: 30, set: tidy },
     notes: { type: String, default: '', maxlength: 300, trim: true },
-    // Admin-set: "low stock" when the available quantity is at or below this. null: no alert.
+    // "Low stock" when the balance is at or below this. null: no alert.
     lowStockThreshold: {
       type: Number,
       default: null,
@@ -37,9 +37,8 @@ const itemSchema = new mongoose.Schema(
     },
 
     // Kept in sync by services/stock.service.ts. Never set these directly.
-    // balance: on hand, from the ledger. pending: held by release requests waiting for approval.
+    // balance: on hand, from the ledger.
     balance: { type: Number, default: 0 },
-    pending: { type: Number, default: 0 },
     transactionCount: { type: Number, default: 0 },
     lastTransactionDate: Date,
     lastTransactionType: { type: String, enum: ['IN', 'OUT', 'ADJUST'] },
@@ -51,15 +50,9 @@ const itemSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
-    // Available to release: on hand less what pending requests already hold.
-    toJSON: { virtuals: true, versionKey: false },
-    toObject: { virtuals: true },
+    toJSON: { versionKey: false },
   },
 );
-
-itemSchema.virtual('available').get(function available() {
-  return this.balance - this.pending;
-});
 
 // One item = name + type + box within one user's section, ignoring case (the old workbook's key).
 // The same name can be in two boxes, e.g. a batch kept apart. (services/indexes.service.ts drops

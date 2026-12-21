@@ -2,33 +2,27 @@ import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import Button from '../../components/ui/Button'
 import ConfirmDialog from '../../components/ui/ConfirmDialog'
-import { SelectField } from '../../components/ui/Fields'
 import TextField from '../../components/ui/TextField'
-import { importWorkbook, users as usersApi, type ImportReport } from '../../api/endpoints'
+import { importWorkbook, type ImportReport } from '../../api/endpoints'
 import { getErrorMessage } from '../../api/client'
-import { useQuery } from '../../hooks/useQuery'
 import { useAuth } from '../auth/useAuth'
 import { useSection } from '../section/useSection'
 import { sectionLabel } from '../../utils/sections'
 import { formatNumber } from '../../utils/format'
 
-// The manager brings an old stock workbook (an Inventory sheet in the EBR_Inventory_Giveaways.xlsm
+// The admin brings an old stock workbook (an Inventory sheet in the EBR_Inventory_Giveaways.xlsm
 // layout) into the user's section they have open. First a check that saves nothing, then the import.
 // Only into an empty section: test data is cleared outside the app (npm run wipe:section).
 export default function ImportPage() {
   const { user } = useAuth()
   const { section, ownerId, owners } = useSection()
-  const owner = owners.find((o) => o._id === ownerId)
-  const label = `${sectionLabel(section)} of ${owner?.name ?? user!.name}`
-  const users = useQuery(usersApi.list, [])
+  const label = `${sectionLabel(section)} of ${owners.find((o) => o._id === ownerId)?.name ?? user!.name}`
   const [file, setFile] = useState<File | null>(null)
-  const [filedBy, setFiledBy] = useState(owner?.isActive ? owner._id : user!._id)
   const [report, setReport] = useState<ImportReport | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState<'' | 'check' | 'import'>('')
   const [isConfirming, setIsConfirming] = useState(false)
 
-  const filerOptions = (users.data ?? []).filter((u) => u.isActive).map((u) => ({ value: u._id, label: `${u.name} (${u.userId})` }))
   const canImport = report && !report.saved && !report.problems.length && !report.mismatches.length
 
   async function run(apply: boolean) {
@@ -36,7 +30,7 @@ export default function ImportPage() {
     setBusy(apply ? 'import' : 'check')
     setError('')
     try {
-      setReport(await importWorkbook(file, { filedBy, apply }))
+      setReport(await importWorkbook(file, { apply }))
       setIsConfirming(false)
     } catch (err) {
       setError(getErrorMessage(err))
@@ -75,16 +69,6 @@ export default function ImportPage() {
                 setReport(null)
                 setError('')
               }}
-            />
-            <SelectField
-              label="Releases filed by"
-              options={filerOptions}
-              value={filedBy}
-              onChange={(e) => {
-                setFiledBy(e.target.value)
-                setReport(null)
-              }}
-              hint="Who the imported releases are recorded as filed by. You are recorded as the approver."
             />
             {error && <p className="alert">{error}</p>}
             <div>
@@ -131,7 +115,7 @@ function ReportCard({ report, label }: { report: ImportReport; label: string }) 
       <h2>{report.saved ? `Imported into ${label}` : 'What the file holds'}</h2>
       {report.saved ? (
         <p className="alert alert-success">
-          Saved. Every balance matches the workbook. See the <Link to="/items">items</Link> and <Link to="/releases?tab=approved">releases</Link>.
+          Saved. Every balance matches the workbook. See the <Link to="/items">items</Link> and <Link to="/releases">releases</Link>.
         </p>
       ) : blocked ? (
         <p className="alert">Nothing can be imported until the problems below are fixed in the workbook.</p>

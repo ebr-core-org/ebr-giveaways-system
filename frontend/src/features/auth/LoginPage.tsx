@@ -160,7 +160,7 @@ export default function LoginPage() {
           </Button>
         </form>
 
-        <p className="login-help">Forgot your username or password? Ask the manager.</p>
+        <p className="login-help">Forgot your username or password? Ask the admin.</p>
       </section>
     </main>
   )

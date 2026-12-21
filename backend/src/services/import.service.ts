@@ -1,7 +1,7 @@
 // Brings an old stock workbook (the layout of EBR_Inventory_Giveaways.xlsm) into one user's section: its
-// items, every IN as a stock-in entry, and every OUT as an approved release (one per recipient per
+// items, every IN as a stock-in entry, and every OUT as a release (one per recipient per
 // day). Balances are worked out again from the ledger and must match the workbook's last ENDING
-// BALANCE for every item, or nothing is saved. Used by the manager's Import page
+// BALANCE for every item, or nothing is saved. Used by the admin's Import page
 // (controllers/import.controller.ts) and by scripts/import-workbook.ts.
 import ExcelJS from 'exceljs';
 import mongoose from 'mongoose';
@@ -72,12 +72,10 @@ export interface ImportReport {
 
 interface ImportOptions {
   rows: WorkbookRow[];
-  // Whose stock and which section it goes into, and their name for messages.
+  // Whose stock and which section it goes into, and their name for messages. Everything is
+  // recorded as entered by them; the Activity log has who ran the import.
   scope: Scope;
   ownerName: string;
-  // The manager approving the imported releases, and who they're recorded as filed by.
-  approver: { _id: mongoose.Types.ObjectId };
-  filer: { _id: mongoose.Types.ObjectId };
   // false: check everything inside a transaction, then undo it (the preview).
   apply: boolean;
 }
@@ -99,7 +97,7 @@ const range = (ids: string[]) => (ids.length ? { first: ids[0], last: ids.at(-1)
 
 // Only into a user's section with no items and no releases yet: clear test data first
 // (scripts/wipe-section.ts).
-export async function importWorkbook({ rows, scope, ownerName, approver, filer, apply }: ImportOptions): Promise<ImportReport> {
+export async function importWorkbook({ rows, scope, ownerName, apply }: ImportOptions): Promise<ImportReport> {
   const { section } = scope;
   if ((await Item.exists({ ...scope })) || (await Release.exists({ ...scope }))) {
     throw new HttpError(409, `${SECTION_LABELS[section]} of ${ownerName} already has items or releases. The import only goes into an empty section.`);
@@ -131,7 +129,7 @@ export async function importWorkbook({ rows, scope, ownerName, approver, filer, 
       report.releaseNos = range(releaseNos);
 
       const created = await Item.create(
-        plan.items.map((item, i) => ({ ...scope, itemId: itemIds[i], name: item.name, typeDesign: item.typeDesign, boxNo: item.boxNo, notes: IMPORT_NOTE, createdBy: approver._id })),
+        plan.items.map((item, i) => ({ ...scope, itemId: itemIds[i], name: item.name, typeDesign: item.typeDesign, boxNo: item.boxNo, notes: IMPORT_NOTE, createdBy: scope.owner })),
         { session, ordered: true },
       );
       const idByKey = new Map(plan.items.map((item, i) => [item.key, created[i]._id]));
@@ -139,25 +137,20 @@ export async function importWorkbook({ rows, scope, ownerName, approver, filer, 
       // Workbook order within a day: entries are saved by row number, so _id keeps it.
       const entries: { row: number; doc: Record<string, unknown> }[] = plan.ins.map((e) => ({
         row: e.row,
-        doc: { item: idByKey.get(e.key), ...scope, date: e.date, type: 'IN', quantity: e.quantity, source: e.source, notes: IMPORT_NOTE, importedRow: e.row, createdBy: approver._id },
+        doc: { item: idByKey.get(e.key), ...scope, date: e.date, type: 'IN', quantity: e.quantity, source: e.source, notes: IMPORT_NOTE, importedRow: e.row, createdBy: scope.owner },
       }));
-      // One approval time for the whole import: the moment it was saved.
-      const decidedAt = new Date();
       const savedReleases = await Release.create(
         plan.releases.map((r, i) => ({
           releaseNo: releaseNos[i],
           ...scope,
-          status: 'approved' as const,
+          status: 'released' as const,
           date: r.date,
           recipient: r.recipient,
           refNo: r.refNo,
           reason: 'Other' as const,
           notes: [r.notes, `${IMPORT_NOTE} (customer: ${r.customer})`].filter(Boolean).join(' · '),
           lines: r.lines.map((l) => ({ item: idByKey.get(l.key), quantity: l.quantity })),
-          createdBy: filer._id,
-          decidedBy: approver._id,
-          decidedAt,
-          selfApproved: filer._id.equals(approver._id),
+          createdBy: scope.owner,
           importedRow: r.lines[0].row,
         })),
         { session, ordered: true },
@@ -166,7 +159,7 @@ export async function importWorkbook({ rows, scope, ownerName, approver, filer, 
         plan.releases[i].lines.forEach((line, j) =>
           entries.push({
             row: line.row,
-            doc: { item: release.lines[j].item, ...scope, date: release.date, type: 'OUT', quantity: line.quantity, release: release._id, notes: release.notes, importedRow: line.row, createdBy: approver._id },
+            doc: { item: release.lines[j].item, ...scope, date: release.date, type: 'OUT', quantity: line.quantity, release: release._id, notes: release.notes, importedRow: line.row, createdBy: scope.owner },
           }),
         ),
       );

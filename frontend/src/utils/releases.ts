@@ -1,12 +1,12 @@
-import type { ReleaseStatus } from '../api/types'
+import type { ReleaseStatus, Section } from '../api/types'
 
 // Keep in step with backend/src/models/Release.ts.
-export const REASONS = ['Customer promo', 'Employee', 'Event', 'Management request', 'Other']
+export const REASONS: Record<Section, string[]> = {
+  giveaways: ['Customer promo', 'Employee', 'Event', 'Management request', 'Other'],
+  office: ['Office use', 'New employee', 'Replacement', 'Event', 'Other'],
+}
 
 export const STATUS_LABELS: Record<ReleaseStatus, string> = {
-  pending: 'Waiting for approval',
-  approved: 'Released',
-  rejected: 'Rejected',
-  cancelled: 'Cancelled',
+  released: 'Released',
   voided: 'Voided',
 }

@@ -1,12 +1,13 @@
 // The two kinds of account. Keep in step with frontend/src/utils/roles.ts.
-//   admin:   the manager. Manages users, approves or rejects release requests, can release
-//            directly (recorded as self-approved), rolls back entries, sees the Activity log.
-//   encoder: adds and edits items, receives stock, counts stock, files release requests.
+//   admin:   looks after the system. Manages users, imports workbooks, sees the Activity log, and
+//            can open any user's stock to help. Keeps no stock of their own.
+//   encoder: a user with their own stock: adds items, receives, counts and releases, and undoes
+//            their own mistakes. (Managers approve releases in person, outside the system.)
 export const ROLES = ['admin', 'encoder'] as const;
 export type Role = (typeof ROLES)[number];
 
 export const ROLE_LABELS: Record<Role, string> = {
-  admin: 'Manager (admin)',
+  admin: 'Admin',
   encoder: 'Encoder',
 };
 

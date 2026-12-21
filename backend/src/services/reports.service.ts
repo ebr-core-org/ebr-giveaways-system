@@ -76,15 +76,12 @@ export async function movementRows(scope: Scope, from: Date, to: Date) {
   });
 }
 
-// Released: one row per item on each approved release from `from` to `to`.
+// Released: one row per item on each release from `from` to `to`.
 export async function releasedRows(scope: Scope, from: Date, to: Date) {
-  const releases = await Release.find({ ...scope, status: 'approved', date: { $gte: from, $lt: new Date(to.getTime() + DAY_MS) } })
+  const releases = await Release.find({ ...scope, status: 'released', date: { $gte: from, $lt: new Date(to.getTime() + DAY_MS) } })
     .sort({ date: 1, releaseNo: 1 })
     .populate<{ lines: { item: ItemInfo; quantity: number }[] }>('lines.item', 'itemId name typeDesign boxNo')
-    .populate<{ createdBy: { name: string } | null; decidedBy: { name: string } | null }>([
-      { path: 'createdBy', select: 'name' },
-      { path: 'decidedBy', select: 'name' },
-    ])
+    .populate<{ createdBy: { name: string } | null }>('createdBy', 'name')
     .lean();
   return releases.flatMap((release) =>
     release.lines.map((line) => ({
@@ -93,12 +90,11 @@ export async function releasedRows(scope: Scope, from: Date, to: Date) {
       recipient: release.recipient,
       refNo: release.refNo,
       requestedBy: release.requestedBy,
+      approvedBy: release.approvedBy,
       reason: release.reason,
       item: line.item,
       quantity: line.quantity,
-      filedBy: release.createdBy?.name ?? '',
-      approvedBy: release.decidedBy?.name ?? '',
-      selfApproved: release.selfApproved,
+      recordedBy: release.createdBy?.name ?? '',
       notes: release.notes,
     })),
   );
@@ -175,14 +171,14 @@ export async function releasedWorkbook(scope: Scope, label: string, from: Date, 
       { header: 'RECIPIENT', key: 'recipient', width: 28 },
       { header: 'DR/OR NO.', key: 'refNo', width: 13 },
       { header: 'REQUESTED BY', key: 'requestedBy', width: 20 },
+      { header: 'APPROVED BY', key: 'approvedBy', width: 20 },
       { header: 'REASON', key: 'reason', width: 20 },
       ...itemColumns,
       { header: 'QTY', key: 'quantity', width: 7 },
-      { header: 'FILED BY', key: 'filedBy', width: 18 },
-      { header: 'APPROVED BY', key: 'approvedBy', width: 18 },
+      { header: 'RECORDED BY', key: 'recordedBy', width: 18 },
       { header: 'NOTES', key: 'notes', width: 30 },
     ],
-    rows.map((r) => ({ ...r, ...itemCells(r.item), date: dayText(r.date), approvedBy: r.selfApproved ? `${r.approvedBy} (direct)` : r.approvedBy })),
+    rows.map((r) => ({ ...r, ...itemCells(r.item), date: dayText(r.date) })),
   );
   return workbook;
 }

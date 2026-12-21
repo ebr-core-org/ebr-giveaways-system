@@ -38,7 +38,7 @@ export const items = {
   list: (query: ItemQuery) =>
     api.get<{ items: Item[]; page: number; limit: number; total: number; totalPages: number }>('/items', { params: cleanParams({ ...query }) }).then((r) => ({ ...r.data, rows: r.data.items })),
   facets: () => api.get<{ types: string[]; boxes: string[] }>('/items/facets').then((r) => r.data),
-  get: (id: string) => api.get<{ item: Item; entries: Entry[]; pending: Release[] }>(`/items/${id}`).then((r) => r.data),
+  get: (id: string) => api.get<{ item: Item; entries: Entry[] }>(`/items/${id}`).then((r) => r.data),
   create: (fields: ItemFields & { openingQuantity?: number | ''; date?: string; source?: string }) =>
     api.post<{ item: Item }>('/items', fields).then((r) => r.data.item),
   update: (id: string, fields: Partial<ItemFields>) => api.patch<{ item: Item }>(`/items/${id}`, fields).then((r) => r.data.item),
@@ -54,7 +54,7 @@ export interface LineInput {
 export const stock = {
   list: (query: { from?: string; to?: string; type?: string; item?: string; page?: number; limit?: number }) =>
     api.get<{ entries: Entry[]; page: number; total: number; totalPages: number }>('/stock', { params: cleanParams(query) }).then((r) => r.data),
-  receive: (body: { date: string; source: string; notes: string; lines: LineInput[] }) => api.post<{ entries: Entry[] }>('/stock/receive', body).then((r) => r.data),
+  receive: (body: { date: string; source: string; refNo: string; notes: string; lines: LineInput[] }) => api.post<{ entries: Entry[] }>('/stock/receive', body).then((r) => r.data),
   count: (body: { item: string; date: string; countedQuantity: number; notes: string }) => api.post<{ entry: Entry }>('/stock/count', body).then((r) => r.data.entry),
   rollback: (id: string) => api.delete(`/stock/${id}`),
 }
@@ -64,10 +64,10 @@ export interface ReleaseInput {
   recipient: string
   refNo: string
   requestedBy: string
+  approvedBy: string
   reason: string
   notes: string
   lines: LineInput[]
-  approveNow?: boolean
 }
 
 export const releases = {
@@ -75,9 +75,6 @@ export const releases = {
     api.get<{ releases: Release[]; page: number; total: number; totalPages: number }>('/releases', { params: cleanParams(query) }).then((r) => r.data),
   get: (id: string) => api.get<{ release: Release }>(`/releases/${id}`).then((r) => r.data.release),
   create: (body: ReleaseInput) => api.post<{ release: Release }>('/releases', body).then((r) => r.data.release),
-  approve: (id: string) => api.post<{ release: Release }>(`/releases/${id}/approve`).then((r) => r.data.release),
-  reject: (id: string, note: string) => api.post<{ release: Release }>(`/releases/${id}/reject`, { note }).then((r) => r.data.release),
-  cancel: (id: string) => api.post<{ release: Release }>(`/releases/${id}/cancel`).then((r) => r.data.release),
   void: (id: string, note: string) => api.post<{ release: Release }>(`/releases/${id}/void`, { note }).then((r) => r.data.release),
 }
 
@@ -85,8 +82,6 @@ export interface Dashboard {
   itemCount: number
   outOfStock: number
   lowStock: Item[]
-  pendingCount: number
-  pending: Release[]
   releasedThisMonth: number
   recent: Release[]
 }
@@ -99,7 +94,7 @@ export const reports = {
     api.get<Blob>(`/reports/${kind}`, { params: { ...params, format: 'xlsx' }, responseType: 'blob' }),
 }
 
-// Whose stock the manager can open.
+// Whose stock the admin can open.
 export const listOwners = () => api.get<{ owners: Owner[] }>('/owners').then((r) => r.data.owners)
 
 export const users = {
@@ -127,10 +122,10 @@ export interface ImportReport {
 }
 
 // Sends the file as the request body. apply: false only checks it.
-export const importWorkbook = (file: File, { filedBy, apply }: { filedBy: string; apply: boolean }) =>
+export const importWorkbook = (file: File, { apply }: { apply: boolean }) =>
   api
     .post<{ report: ImportReport }>('/import', file, {
-      params: cleanParams({ filedBy, apply: apply ? '1' : '' }),
+      params: cleanParams({ apply: apply ? '1' : '' }),
       headers: { 'Content-Type': 'application/octet-stream' },
     })
     .then((r) => r.data.report)

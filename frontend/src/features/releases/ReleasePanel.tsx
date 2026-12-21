@@ -7,55 +7,37 @@ import ConfirmDialog from '../../components/ui/ConfirmDialog'
 import { releases } from '../../api/endpoints'
 import { getErrorMessage } from '../../api/client'
 import { useQuery } from '../../hooks/useQuery'
-import { useAuth } from '../auth/useAuth'
 import { formatDate, formatNumber } from '../../utils/format'
 
-type Action = 'approve' | 'reject' | 'cancel' | 'void'
-
-const ACTIONS: Record<Action, { title: string; confirm: string; tone: 'primary' | 'danger'; needsNote: boolean; message: string }> = {
-  approve: { title: 'Approve this release?', confirm: 'Approve', tone: 'primary', needsNote: false, message: 'The items leave stock on the release date.' },
-  reject: { title: 'Reject this request?', confirm: 'Reject', tone: 'danger', needsNote: true, message: 'Nothing leaves stock, and the items held for it are freed.' },
-  cancel: { title: 'Cancel this request?', confirm: 'Cancel request', tone: 'danger', needsNote: false, message: 'Nothing leaves stock, and the items held for it are freed.' },
-  void: { title: 'Void this release?', confirm: 'Void', tone: 'danger', needsNote: true, message: 'Use this for a release entered by mistake: the items go back into stock.' },
-}
-
-// One release: what, to whom, why, and its approval. The manager approves, rejects or voids;
-// whoever filed a pending request can cancel it.
+// One release: what, to whom and why. One entered by mistake can be voided, with a reason.
 export default function ReleasePanel({ id, onClose, onChanged }: { id: string; onClose: () => void; onChanged: () => void }) {
-  const { user } = useAuth()
-  const isAdmin = user!.role === 'admin'
   const { data: release, error, setData } = useQuery(() => releases.get(id), [id])
-  const [action, setAction] = useState<Action | null>(null)
+  const [isVoiding, setIsVoiding] = useState(false)
   const [note, setNote] = useState('')
-  const [actionError, setActionError] = useState('')
+  const [voidError, setVoidError] = useState('')
   const [isBusy, setIsBusy] = useState(false)
 
-  async function run() {
-    if (!release || !action) return
-    if (ACTIONS[action].needsNote && !note.trim()) return setActionError('Say why')
+  function closeDialog() {
+    setIsVoiding(false)
+    setVoidError('')
+    setNote('')
+  }
+
+  async function handleVoid() {
+    if (!note.trim()) return setVoidError('Say why')
     setIsBusy(true)
-    setActionError('')
+    setVoidError('')
     try {
-      const updated =
-        action === 'approve'
-          ? await releases.approve(release._id)
-          : action === 'reject'
-            ? await releases.reject(release._id, note)
-            : action === 'cancel'
-              ? await releases.cancel(release._id)
-              : await releases.void(release._id, note)
-      setData(updated)
-      setAction(null)
-      setNote('')
+      setData(await releases.void(id, note))
+      closeDialog()
       onChanged()
     } catch (err) {
-      setActionError(getErrorMessage(err))
+      setVoidError(getErrorMessage(err))
     } finally {
       setIsBusy(false)
     }
   }
 
-  const isMine = release?.createdBy?._id === user!._id
   const total = release?.lines.reduce((sum, l) => sum + l.quantity, 0) ?? 0
 
   return (
@@ -64,27 +46,10 @@ export default function ReleasePanel({ id, onClose, onChanged }: { id: string; o
       subtitle={release ? `${release.recipient} · ${formatDate(release.date)}` : undefined}
       onClose={onClose}
       footer={
-        release && (
-          <>
-            {release.status === 'pending' && (isAdmin || isMine) && (
-              <Button variant="ghost" onClick={() => setAction('cancel')}>
-                Cancel request
-              </Button>
-            )}
-            {release.status === 'pending' && isAdmin && (
-              <>
-                <Button variant="danger" onClick={() => setAction('reject')}>
-                  Reject
-                </Button>
-                <Button onClick={() => setAction('approve')}>Approve</Button>
-              </>
-            )}
-            {release.status === 'approved' && isAdmin && (
-              <Button variant="ghost" onClick={() => setAction('void')}>
-                Void release
-              </Button>
-            )}
-          </>
+        release?.status === 'released' && (
+          <Button variant="ghost" onClick={() => setIsVoiding(true)}>
+            Void release
+          </Button>
         )
       }
     >
@@ -111,21 +76,14 @@ export default function ReleasePanel({ id, onClose, onChanged }: { id: string; o
                 <dd>{release.requestedBy}</dd>
               </>
             )}
+            <dt>Approved by</dt>
+            <dd>{release.approvedBy || '—'}</dd>
             <dt>Release date</dt>
             <dd>{formatDate(release.date)}</dd>
-            <dt>Filed by</dt>
+            <dt>Recorded by</dt>
             <dd>
               {release.createdBy?.name} on {formatDate(release.createdAt)}
             </dd>
-            {release.decidedBy && (
-              <>
-                <dt>{release.status === 'rejected' ? 'Rejected by' : release.status === 'cancelled' ? 'Cancelled by' : 'Approved by'}</dt>
-                <dd>
-                  {release.decidedBy.name}
-                  {release.selfApproved && release.status !== 'cancelled' && ' (released directly)'} on {formatDate(release.decidedAt)}
-                </dd>
-              </>
-            )}
             {release.voidedBy && (
               <>
                 <dt>Voided by</dt>
@@ -134,10 +92,10 @@ export default function ReleasePanel({ id, onClose, onChanged }: { id: string; o
                 </dd>
               </>
             )}
-            {release.decisionNote && (
+            {release.voidNote && (
               <>
                 <dt>Why</dt>
-                <dd>{release.decisionNote}</dd>
+                <dd>{release.voidNote}</dd>
               </>
             )}
             {release.notes && (
@@ -156,7 +114,6 @@ export default function ReleasePanel({ id, onClose, onChanged }: { id: string; o
                   <th>Item</th>
                   <th>Box</th>
                   <th className="num">Qty</th>
-                  {release.status === 'pending' && <th className="num">On hand</th>}
                 </tr>
               </thead>
               <tbody>
@@ -168,7 +125,6 @@ export default function ReleasePanel({ id, onClose, onChanged }: { id: string; o
                     </td>
                     <td>{line.item.boxNo || '—'}</td>
                     <td className="num">{formatNumber(line.quantity)}</td>
-                    {release.status === 'pending' && <td className="num muted">{formatNumber(line.item.balance)}</td>}
                   </tr>
                 ))}
               </tbody>
@@ -177,36 +133,30 @@ export default function ReleasePanel({ id, onClose, onChanged }: { id: string; o
         </>
       )}
 
-      {action && release && (
+      {isVoiding && release && (
         <ConfirmDialog
-          title={ACTIONS[action].title}
-          tone={ACTIONS[action].tone}
-          confirmLabel={ACTIONS[action].confirm}
+          title="Void this release?"
+          tone="danger"
+          confirmLabel="Void"
           cancelLabel="Back"
           isBusy={isBusy}
-          error={actionError}
-          onConfirm={run}
-          onCancel={() => {
-            setAction(null)
-            setActionError('')
-            setNote('')
-          }}
+          error={voidError}
+          onConfirm={handleVoid}
+          onCancel={closeDialog}
           message={
             <>
               <p>
-                {release.releaseNo} to {release.recipient}: {formatNumber(total)} pcs. {ACTIONS[action].message}
+                {release.releaseNo} to {release.recipient}: {formatNumber(total)} pcs. Use this for a release entered by mistake: the items go back into stock.
               </p>
-              {ACTIONS[action].needsNote && (
-                <textarea
-                  className="field-input field-textarea"
-                  style={{ marginTop: 'var(--space-3)' }}
-                  aria-label="Why"
-                  placeholder="Why? (required)"
-                  maxLength={300}
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                />
-              )}
+              <textarea
+                className="field-input field-textarea"
+                style={{ marginTop: 'var(--space-3)' }}
+                aria-label="Why"
+                placeholder="Why? (required)"
+                maxLength={300}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
             </>
           }
         />

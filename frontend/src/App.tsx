@@ -28,7 +28,7 @@ export default function App() {
                 <Route path="/items" element={<ItemsPage />} />
                 <Route path="/stock" element={<StockPage />} />
                 <Route path="/reports" element={<ReportsPage />} />
-                {/* Manager only; keep in step with the Sidebar links. */}
+                {/* Admin only; keep in step with the Sidebar links. */}
                 <Route element={<AdminRoute />}>
                   <Route path="/users" element={<UsersPage />} />
                   <Route path="/activity" element={<ActivityPage />} />

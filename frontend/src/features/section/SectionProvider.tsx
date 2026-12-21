@@ -30,14 +30,13 @@ function save(key: string, value: string) {
 const NO_OWNERS: Owner[] = []
 
 // Whose stock the pages show, and which section: Giveaways or Office Supplies. Every user has their
-// own of both and switches in the sidebar; the manager can also open another user's (the server
+// own of both and switches in the sidebar; the admin can also open another user's (the server
 // enforces it too).
 export default function SectionProvider({ children }: { children: ReactNode }) {
   // Only rendered inside <ProtectedRoute>, so someone is logged in.
   const user = useAuth().user!
   const isAdmin = user.role === 'admin'
-  // Checked every minute, for the requests waiting in each.
-  const list = useQuery(() => (isAdmin ? listOwners() : Promise.resolve(NO_OWNERS)), [user._id, isAdmin], { refreshMs: isAdmin ? 60_000 : undefined })
+  const list = useQuery(() => (isAdmin ? listOwners() : Promise.resolve(NO_OWNERS)), [user._id, isAdmin])
   const owners = isAdmin ? (list.data ?? NO_OWNERS) : NO_OWNERS
 
   const [section, setSection] = useState<Section>(() => {
@@ -45,7 +44,7 @@ export default function SectionProvider({ children }: { children: ReactNode }) {
     return isSection(saved) ? saved : DEFAULT_SECTION
   })
   const [choice, setChoice] = useState(() => load(OWNER_KEY))
-  // The manager starts on their last choice, or else the first encoder.
+  // The admin starts on their last choice, or else the first encoder.
   const picked = owners.find((o) => o._id === choice) ?? owners.find((o) => o.role === 'encoder' && o.isActive)
   const ownerId = picked?._id ?? user._id
   const otherOwner = picked && picked._id !== user._id ? picked : null
@@ -68,7 +67,7 @@ export default function SectionProvider({ children }: { children: ReactNode }) {
     [section, ownerId, otherOwner, owners, setScope, reloadOwners],
   )
 
-  // The manager's pages wait for the list, so they never open on the wrong person's stock.
+  // The admin's pages wait for the list, so they never open on the wrong person's stock.
   if (isAdmin && !list.data) {
     if (!list.error) return <div className="page-loading">Loading…</div>
     return (

@@ -9,7 +9,7 @@ import { nextId } from '../services/ids.service';
 import { record, releaseTarget } from '../services/audit.service';
 import { settleItems } from '../services/stock.service';
 import { activeItems } from './stock.controller';
-import { isAdmin, scopeOf } from '../middleware/auth';
+import { scopeOf } from '../middleware/auth';
 
 const { REASONS, STATUSES, LINE_LIMIT } = Release;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -34,17 +34,16 @@ function parseLines(value: unknown) {
 
 const itemIdsOf = (release: { lines: { item: unknown }[] }) => release.lines.map((l) => String(l.item));
 
-// The release with what the screens show: its items and who filed and decided it.
+// The release with what the screens show: its items and who recorded and voided it.
 function populated(id: unknown, session?: mongoose.ClientSession) {
   return Release.findById(id)
     .session(session ?? null)
-    .populate('lines.item', 'itemId name typeDesign boxNo balance pending')
+    .populate('lines.item', 'itemId name typeDesign boxNo balance')
     .populate('createdBy', 'name userId')
-    .populate('decidedBy', 'name userId')
     .populate('voidedBy', 'name userId');
 }
 
-// The OUT entries for an approved release, one per line, dated the release's day.
+// The OUT entries for a release, one per line, dated the release's day.
 async function releaseStock(release: ReleaseDoc, session: mongoose.ClientSession, userId: mongoose.Types.ObjectId) {
   const entries = await Transaction.create(
     release.lines.map((line) => ({
@@ -72,27 +71,19 @@ async function ownRelease(req: Request, id: unknown, session?: mongoose.ClientSe
   return release;
 }
 
-// A pending release, for one of the decisions below, inside the transaction.
-async function pendingRelease(req: Request, id: unknown, session: mongoose.ClientSession) {
-  const release = await ownRelease(req, id, session);
-  if (!release) throw new HttpError(404, 'Release not found');
-  if (release.status !== 'pending') throw new HttpError(409, `This release is already ${release.status}`);
-  return release;
-}
-
-// POST /api/releases { date, recipient, refNo, requestedBy, reason, notes, lines: [{ item, quantity }], approveNow? }
-// An encoder's release waits for the manager (pending) and holds the stock meanwhile. The manager
-// can release directly with approveNow: it is approved at once and recorded as self-approved.
+// POST /api/releases { date, recipient, refNo, requestedBy, approvedBy, reason, notes, lines: [{ item, quantity }] }
+// The items go out at once: one OUT entry per line.
 export async function createRelease(req: Request, res: Response) {
   const body = req.body ?? {};
   const recipient = text(body.recipient, 120);
-  if (!recipient) throw new HttpError(400, 'Enter who receives the giveaway');
-  const reason = String(body.reason ?? '') as (typeof REASONS)[number];
-  if (!REASONS.includes(reason)) throw new HttpError(400, `Pick a reason: ${REASONS.join(', ')}`);
+  if (!recipient) throw new HttpError(400, 'Enter who receives the items');
+  const approvedBy = text(body.approvedBy, 80);
+  if (!approvedBy) throw new HttpError(400, 'Enter who approved the release');
+  const reason = String(body.reason ?? '');
+  const reasons = REASONS[scopeOf(req).section];
+  if (!reasons.includes(reason)) throw new HttpError(400, `Pick a reason: ${reasons.join(', ')}`);
   const date = body.date ? parsePastDay(body.date) : today();
   const lines = parseLines(body.lines);
-  const approveNow = body.approveNow === true;
-  if (approveNow && !isAdmin(req)) throw new HttpError(403, 'Only the manager can release without approval');
 
   const scope = scopeOf(req);
   const releaseNo = await nextId('release');
@@ -107,26 +98,23 @@ export async function createRelease(req: Request, res: Response) {
           recipient,
           refNo: text(body.refNo, 40),
           requestedBy: text(body.requestedBy, 80),
+          approvedBy,
           reason,
           notes: text(body.notes, 300),
           lines,
           createdBy: req.user!._id,
-          ...(approveNow && { status: 'approved' as const, decidedBy: req.user!._id, decidedAt: new Date(), selfApproved: true }),
         },
       ],
       { session },
     );
-    if (approveNow) {
-      await releaseStock(release, session, req.user!._id);
-      await release.save({ session });
-    }
+    await releaseStock(release, session, req.user!._id);
+    await release.save({ session });
     await settleItems(itemIdsOf(release), session);
     await record(
       req,
-      { action: 'release.create', target: releaseTarget(release), details: { lines, reason, approveNow } },
+      { action: 'release.create', target: releaseTarget(release), details: { lines, reason } },
       session,
     );
-    if (approveNow) await record(req, { action: 'release.approve', target: releaseTarget(release), details: { selfApproved: true } }, session);
     return release._id;
   });
   res.status(201).json({ release: await populated(id) });
@@ -148,7 +136,7 @@ export async function listReleases(req: Request, res: Response) {
     if (req.query.from) filter.date.$gte = parseDay(req.query.from, 'From date');
     if (req.query.to) filter.date.$lt = new Date(parseDay(req.query.to, 'To date').getTime() + DAY_MS);
   }
-  const search = allWordsFilter(req.query.search, ['releaseNo', 'recipient', 'refNo', 'requestedBy', 'notes']);
+  const search = allWordsFilter(req.query.search, ['releaseNo', 'recipient', 'refNo', 'requestedBy', 'approvedBy', 'notes']);
   if (search) filter.$and = search.$and;
 
   const [total, releases] = await Promise.all([
@@ -159,7 +147,6 @@ export async function listReleases(req: Request, res: Response) {
       .limit(limit)
       .populate('lines.item', 'itemId name typeDesign boxNo')
       .populate('createdBy', 'name userId')
-      .populate('decidedBy', 'name userId')
       .lean(),
   ]);
   res.json({ releases, page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) });
@@ -171,64 +158,20 @@ export async function getRelease(req: Request, res: Response) {
   res.json({ release: await populated(_id) });
 }
 
-// POST /api/releases/:id/approve (manager) — the stock goes out: one OUT entry per line.
-export async function approveRelease(req: Request, res: Response) {
-  const id = parseObjectId(req.params.id, 'Release');
-  await inTransaction(async (session) => {
-    const release = await pendingRelease(req, id, session);
-    await activeItems(itemIdsOf(release), scopeOf(req), session);
-    release.set({ status: 'approved', decidedBy: req.user!._id, decidedAt: new Date(), selfApproved: release.createdBy.equals(req.user!._id) });
-    await releaseStock(release, session, req.user!._id);
-    await release.save({ session });
-    await settleItems(itemIdsOf(release), session);
-    await record(req, { action: 'release.approve', target: releaseTarget(release) }, session);
-  });
-  res.json({ release: await populated(id) });
-}
-
-// POST /api/releases/:id/reject { note } (manager) — no stock moves; the hold is let go.
-export async function rejectRelease(req: Request, res: Response) {
-  const id = parseObjectId(req.params.id, 'Release');
-  const note = text(req.body?.note, 300);
-  if (!note) throw new HttpError(400, 'Say why the request is rejected');
-  await inTransaction(async (session) => {
-    const release = await pendingRelease(req, id, session);
-    release.set({ status: 'rejected', decidedBy: req.user!._id, decidedAt: new Date(), decisionNote: note });
-    await release.save({ session });
-    await settleItems(itemIdsOf(release), session);
-    await record(req, { action: 'release.reject', target: releaseTarget(release), details: { note } }, session);
-  });
-  res.json({ release: await populated(id) });
-}
-
-// POST /api/releases/:id/cancel — whoever filed it (or the manager) withdraws a pending request.
-export async function cancelRelease(req: Request, res: Response) {
-  const id = parseObjectId(req.params.id, 'Release');
-  await inTransaction(async (session) => {
-    const release = await pendingRelease(req, id, session);
-    if (!isAdmin(req) && !release.createdBy.equals(req.user!._id)) throw new HttpError(403, 'Only whoever filed this request can cancel it');
-    release.set({ status: 'cancelled', decidedBy: req.user!._id, decidedAt: new Date() });
-    await release.save({ session });
-    await settleItems(itemIdsOf(release), session);
-    await record(req, { action: 'release.cancel', target: releaseTarget(release) }, session);
-  });
-  res.json({ release: await populated(id) });
-}
-
-// POST /api/releases/:id/void { note } (manager) — takes back an approved release entered by
-// mistake: its OUT entries are removed and the stock returns.
+// POST /api/releases/:id/void { note } — takes back a release entered by mistake:
+// its OUT entries are removed and the stock returns.
 export async function voidRelease(req: Request, res: Response) {
   const id = parseObjectId(req.params.id, 'Release');
   const note = text(req.body?.note, 300);
   if (!note) throw new HttpError(400, 'Say why the release is voided');
   await inTransaction(async (session) => {
     const release = await ownRelease(req, id, session);
-    if (release.status !== 'approved') throw new HttpError(409, 'Only an approved release can be voided');
+    if (release.status !== 'released') throw new HttpError(409, 'This release is already voided');
     await Transaction.deleteMany({ release: release._id }, { session });
     release.lines.forEach((line) => {
       line.transaction = undefined;
     });
-    release.set({ status: 'voided', voidedBy: req.user!._id, voidedAt: new Date(), decisionNote: note });
+    release.set({ status: 'voided', voidedBy: req.user!._id, voidedAt: new Date(), voidNote: note });
     await release.save({ session });
     await settleItems(itemIdsOf(release), session);
     await record(req, { action: 'release.void', target: releaseTarget(release), details: { note } }, session);

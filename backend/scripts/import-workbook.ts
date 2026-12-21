@@ -1,12 +1,10 @@
-// The workbook import (services/import.service.ts) from the command line. The manager's Import
+// The workbook import (services/import.service.ts) from the command line. The admin's Import
 // page does the same in the app.
 //
-//   npm run import:workbook -- <path to .xlsm> --as <manager username> --user <username>            (dry run: report only)
-//   npm run import:workbook -- <path to .xlsm> --as <manager username> --user <username> --apply    (saves)
+//   npm run import:workbook -- <path to .xlsm> --user <username>            (dry run: report only)
+//   npm run import:workbook -- <path to .xlsm> --user <username> --apply    (saves)
 //
-// --user: whose stock the workbook is. Options: --section giveaways|office (default giveaways),
-// --filed-by <username> to record the releases as filed by another active account; without it
-// they're filed by the --user.
+// --user: whose stock the workbook is. Option: --section giveaways|office (default giveaways).
 //
 // Only into an empty section of that user. It uses MONGO_URI and MONGO_DB_NAME from backend/.env: always do
 // the dry run first.
@@ -24,29 +22,21 @@ function arg(name: string) {
 
 async function main() {
   const file = process.argv[2];
-  const asUser = arg('--as')?.toLowerCase();
   const ownerUser = arg('--user')?.toLowerCase();
-  const filedByUser = arg('--filed-by')?.toLowerCase();
   const section = arg('--section') ?? 'giveaways';
   const apply = process.argv.includes('--apply');
-  const usage = 'Usage: npm run import:workbook -- <file.xlsm> --as <manager username> --user <username> [--section giveaways|office] [--filed-by <username>] [--apply]';
-  if (!file || file.startsWith('--') || !asUser || !ownerUser || ownerUser.startsWith('--')) throw new Error(usage);
-  if (process.argv.includes('--filed-by') && (!filedByUser || filedByUser.startsWith('--'))) throw new Error(usage);
+  const usage = 'Usage: npm run import:workbook -- <file.xlsm> --user <username> [--section giveaways|office] [--apply]';
+  if (!file || file.startsWith('--') || !ownerUser || ownerUser.startsWith('--')) throw new Error(usage);
   if (!isSection(section)) throw new Error(usage);
 
   const rows = await readWorkbookRows(file);
   await connectDB();
   console.log(`Database: ${mongoose.connection.host} / ${mongoDbName}, section ${SECTION_LABELS[section]}`);
-  const admin = await User.findOne({ userId: asUser, role: 'admin', isActive: true });
-  if (!admin) throw new Error(`No active manager account "${asUser}" in ${mongoDbName}. Create it first (npm run seed:admin).`);
   const owner = await User.findOne({ userId: ownerUser });
   if (!owner) throw new Error(`No account "${ownerUser}" in ${mongoDbName}. Create it first on the Users page.`);
-  const filer = filedByUser ? await User.findOne({ userId: filedByUser, isActive: true }) : owner;
-  if (!filer) throw new Error(`No active account "${filedByUser}" in ${mongoDbName}. Create it first on the Users page.`);
   console.log(`Stock of ${owner.name} (${owner.userId})`);
-  console.log(`Releases: filed by ${filer.name} (${filer.userId}), approved by ${admin.name} (${admin.userId})`);
 
-  const report = await importWorkbook({ rows, scope: { owner: owner._id, section }, ownerName: owner.name, approver: admin, filer, apply });
+  const report = await importWorkbook({ rows, scope: { owner: owner._id, section }, ownerName: owner.name, apply });
   console.log(`Workbook: ${report.items} items, ${report.stockIns} stock-in entries, ${report.releases} releases (${report.piecesOut} pcs out)`);
   for (const fix of report.fixes) console.log(`  fixed: ${fix}`);
   for (const problem of report.problems) console.log(`  PROBLEM: ${problem}`);

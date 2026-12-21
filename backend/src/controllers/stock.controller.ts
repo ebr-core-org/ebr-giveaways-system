@@ -25,12 +25,13 @@ export async function activeItems(ids: string[], scope: Scope, session?: mongoos
   return byId;
 }
 
-// POST /api/stock/receive { date, source, notes, lines: [{ item, quantity }] } — stock that came in.
+// POST /api/stock/receive { date, source, refNo, notes, lines: [{ item, quantity }] } — stock that came in.
 // Each line is an IN entry; all are saved together or none is.
 export async function receiveStock(req: Request, res: Response) {
   const body = req.body ?? {};
   const date = body.date ? parsePastDay(body.date) : today();
   const source = String(body.source ?? '').trim();
+  const refNo = String(body.refNo ?? '').trim();
   const notes = String(body.notes ?? '').trim();
   const lines = Array.isArray(body.lines) ? body.lines : [];
   if (!lines.length || lines.length > RECEIVE_LINE_LIMIT) throw new HttpError(400, `Add 1 to ${RECEIVE_LINE_LIMIT} items`);
@@ -43,14 +44,14 @@ export async function receiveStock(req: Request, res: Response) {
   const entries = await inTransaction(async (session) => {
     const items = await activeItems(parsed.map((l: { item: string }) => l.item), scope, session);
     const created = await Transaction.create(
-      parsed.map((l: { item: string; quantity: number }) => ({ item: l.item, ...scope, date, type: 'IN', quantity: l.quantity, source, notes, createdBy: req.user!._id })),
+      parsed.map((l: { item: string; quantity: number }) => ({ item: l.item, ...scope, date, type: 'IN', quantity: l.quantity, source, refNo, notes, createdBy: req.user!._id })),
       { session, ordered: true },
     );
     await settleItems(parsed.map((l: { item: string }) => l.item), session);
     for (const entry of created) {
       await record(
         req,
-        { action: 'stock.receive', target: itemTarget(items.get(String(entry.item))!), details: { quantity: entry.quantity, date, source } },
+        { action: 'stock.receive', target: itemTarget(items.get(String(entry.item))!), details: { quantity: entry.quantity, date, source, refNo } },
         session,
       );
     }
@@ -87,7 +88,7 @@ export async function countStock(req: Request, res: Response) {
   res.status(201).json({ entry });
 }
 
-// DELETE /api/stock/:id — the manager rolls back a received or counted entry entered by mistake.
+// DELETE /api/stock/:id — takes back a received or counted entry entered by mistake.
 // Released stock (OUT) is taken back by voiding its release instead.
 export async function rollbackEntry(req: Request, res: Response) {
   const id = parseObjectId(req.params.id, 'Entry');

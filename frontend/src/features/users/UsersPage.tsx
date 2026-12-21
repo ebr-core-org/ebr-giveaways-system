@@ -15,8 +15,8 @@ import { formatDate, isLockedNow } from '../../utils/format'
 const ROLE_OPTIONS = Object.entries(ROLE_LABELS).map(([value, label]) => ({ value, label }))
 const MIN_PASSWORD = 8
 
-// The manager's list of accounts, separate from the inventory system's. Each user has
-// their own Giveaways and Office Supplies; the manager can open everyone's.
+// The admin's list of accounts, separate from the inventory system's. Each user has
+// their own Giveaways and Office Supplies; the admin can open everyone's.
 export default function UsersPage() {
   const list = useQuery(usersApi.list, [])
   const { reloadOwners } = useSection()
@@ -136,7 +136,7 @@ function NewUserPanel({ onClose, onSaved }: { onClose: () => void; onSaved: () =
         <TextField label="Name" required autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
         <TextField label="Username" required value={userId} onChange={(e) => setUserId(e.target.value)} hint="3 to 16 characters, used to sign in" maxLength={16} />
         <TextField label="Password" required type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} hint={`At least ${MIN_PASSWORD} characters`} />
-        <SelectField label="Role" options={ROLE_OPTIONS} value={role} onChange={(e) => setRole(e.target.value as Role)} hint="Encoders keep their own stock and file release requests; the manager approves them and can open everyone's stock." />
+        <SelectField label="Role" options={ROLE_OPTIONS} value={role} onChange={(e) => setRole(e.target.value as Role)} hint="Encoders keep their own stock. Admins manage users, import workbooks, see the Activity log and can open everyone's stock." />
       </div>
     </SidePanel>
   )

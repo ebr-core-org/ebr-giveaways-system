@@ -17,6 +17,7 @@ interface Line {
 export default function ReceivePanel({ initialItem, onClose, onSaved }: { initialItem?: Item; onClose: () => void; onSaved: () => void }) {
   const [date, setDate] = useState(todayInputValue())
   const [source, setSource] = useState('')
+  const [refNo, setRefNo] = useState('')
   const [notes, setNotes] = useState('')
   const [lines, setLines] = useState<Line[]>(initialItem ? [{ item: initialItem, quantity: '' }] : [])
   const [error, setError] = useState('')
@@ -30,12 +31,13 @@ export default function ReceivePanel({ initialItem, onClose, onSaved }: { initia
     setIsSaving(true)
     setError('')
     try {
-      await stock.receive({ date, source, notes, lines: lines.map((l) => ({ item: l.item._id, quantity: Number(l.quantity) })) })
+      await stock.receive({ date, source, refNo, notes, lines: lines.map((l) => ({ item: l.item._id, quantity: Number(l.quantity) })) })
       onSaved()
       if (initialItem) return
       setDone(`Received ${lines.length} ${lines.length === 1 ? 'item' : 'items'}.`)
       setLines([])
       setNotes('')
+      setRefNo('')
     } catch (err) {
       setError(getErrorMessage(err))
     } finally {
@@ -66,8 +68,9 @@ export default function ReceivePanel({ initialItem, onClose, onSaved }: { initia
         {done && <p className="alert alert-success">{done}</p>}
         <div className="form-row">
           <TextField label="Date received" type="date" max={todayInputValue()} value={date} onChange={(e) => setDate(e.target.value)} />
-          <TextField label="From" value={source} onChange={(e) => setSource(e.target.value)} placeholder="e.g. Goodyear, BRR#46980" maxLength={120} />
+          <TextField label="From" value={source} onChange={(e) => setSource(e.target.value)} placeholder="e.g. Goodyear" maxLength={120} />
         </div>
+        <TextField label="BRR no." value={refNo} onChange={(e) => setRefNo(e.target.value)} placeholder="Optional, e.g. BRR#46980" maxLength={40} />
         <TextField label="Notes" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={300} />
         <ItemPicker label="Add an item" autoFocus={!initialItem} exclude={lines.map((l) => l.item._id)} onPick={(item) => setLines((all) => [...all, { item, quantity: '' }])} />
         <div className="lines">

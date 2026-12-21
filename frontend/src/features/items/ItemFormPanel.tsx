@@ -6,7 +6,6 @@ import { TextAreaField } from '../../components/ui/Fields'
 import { items as itemsApi } from '../../api/endpoints'
 import { getErrorMessage } from '../../api/client'
 import type { Item } from '../../api/types'
-import { useAuth } from '../auth/useAuth'
 import { useSection } from '../section/useSection'
 import { todayInputValue } from '../../utils/format'
 
@@ -20,9 +19,7 @@ interface ItemFormPanelProps {
 }
 
 export default function ItemFormPanel({ item, types, boxes, onClose, onSaved }: ItemFormPanelProps) {
-  const { user } = useAuth()
   const { section } = useSection()
-  const isAdmin = user!.role === 'admin'
   const [name, setName] = useState(item?.name ?? '')
   const [typeDesign, setTypeDesign] = useState(item?.typeDesign ?? '')
   const [boxNo, setBoxNo] = useState(item?.boxNo ?? '')
@@ -44,7 +41,7 @@ export default function ItemFormPanel({ item, types, boxes, onClose, onSaved }: 
       typeDesign,
       boxNo,
       notes,
-      ...(isAdmin && { lowStockThreshold: threshold === '' ? null : Number(threshold) }),
+      lowStockThreshold: threshold === '' ? null : Number(threshold),
     }
     try {
       const saved = item
@@ -94,16 +91,14 @@ export default function ItemFormPanel({ item, types, boxes, onClose, onSaved }: 
           ))}
         </datalist>
         <TextAreaField label="Notes" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={300} />
-        {isAdmin && (
-          <TextField
-            label="Low stock alert"
-            type="number"
-            min={0}
-            value={threshold}
-            onChange={(e) => setThreshold(e.target.value)}
-            hint="Shown on the dashboard when this many or fewer are available. Leave empty for no alert."
-          />
-        )}
+        <TextField
+          label="Low stock alert"
+          type="number"
+          min={0}
+          value={threshold}
+          onChange={(e) => setThreshold(e.target.value)}
+          hint="Shown on the dashboard when this many or fewer are left. Leave empty for no alert."
+        />
         {!item && (
           <>
             <h3 className="section-title">Opening stock (optional)</h3>

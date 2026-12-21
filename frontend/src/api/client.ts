@@ -11,7 +11,7 @@ const api = axios.create({
 })
 
 // The section the pages show and whose stock it is (features/section/SectionProvider.tsx), sent
-// with every request. The server uses the owner for the manager only; an encoder always gets their own.
+// with every request. The server uses the owner for the admin only; an encoder always gets their own.
 let section: Section | null = null
 let owner: string | null = null
 

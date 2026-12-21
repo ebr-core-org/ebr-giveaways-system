@@ -1,7 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { useQuery } from '../../hooks/useQuery'
-import { releases } from '../../api/endpoints'
 import { useAuth } from '../../features/auth/useAuth'
 import { useSection } from '../../features/section/useSection'
 import { SECTIONS, sectionLabel } from '../../utils/sections'
@@ -18,8 +16,6 @@ interface SidebarLink {
   icon: string
   adminOnly?: boolean
 }
-
-const badgeText = (count: number) => (count > 99 ? '99+' : count)
 
 // Options for closing the section card.
 type CloseOptions = { returnFocus?: boolean }
@@ -47,19 +43,11 @@ export default function Sidebar({ isOpen = false, onClose }: { isOpen?: boolean;
   const label = sectionLabel(section)
   const ownerName = owners.find((o) => o._id === ownerId)?.name
   const title = ownerName ? `${ownerName}: ${label}` : `Section: ${label}`
-  // The manager: requests waiting in the stock that isn't open, so they aren't missed.
-  const waitingElsewhere = owners.reduce(
-    (sum, o) => sum + SECTIONS.reduce((n, s) => n + (o._id === ownerId && s.value === section ? 0 : o.pending[s.value]), 0),
-    0,
-  )
   const [isPickerOpen, setIsPickerOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const pickerId = useId()
   const { pathname } = useLocation()
   const navigate = useNavigate()
-  // Requests waiting for the manager in the stock that is open, on the Releases link. Checked every minute.
-  const { data } = useQuery(() => releases.list({ status: ['pending'], limit: 1 }), [ownerId, section], { refreshMs: 60_000 })
-  const pending = data?.total ?? 0
 
   useEffect(() => {
     if (!isOpen) return
@@ -85,14 +73,14 @@ export default function Sidebar({ isOpen = false, onClose }: { isOpen?: boolean;
       {isOpen && <div className="sidebar-backdrop" aria-hidden="true" onClick={onClose} />}
       {/* Stays expanded while the section card is open, so the card stays beside it. */}
       <nav id="app-nav" ref={navRef} className={`sidebar-panel ${isPickerOpen ? 'is-pinned' : ''}`} aria-label="Main">
-        {/* Collapsed: the section's initial. Expanded: its name (and whose it is, for the manager), in
+        {/* Collapsed: the section's initial. Expanded: its name (and whose it is, for the admin), in
             a button that opens the card to switch. */}
         <button
           ref={triggerRef}
           type="button"
           className="sidebar-branch sidebar-branch-trigger"
           title={title}
-          aria-label={waitingElsewhere ? `${title}, ${waitingElsewhere} waiting for approval in other stock` : title}
+          aria-label={title}
           aria-haspopup="true"
           aria-expanded={isPickerOpen}
           aria-controls={pickerId}
@@ -105,11 +93,6 @@ export default function Sidebar({ isOpen = false, onClose }: { isOpen?: boolean;
             {ownerName && <span className="sidebar-branch-owner">{ownerName}</span>}
             <span>{label}</span>
           </span>
-          {waitingElsewhere > 0 && (
-            <span className="sidebar-badge" title="Waiting for approval in other stock">
-              {badgeText(waitingElsewhere)}
-            </span>
-          )}
           <Icon src={chevronIcon} size={16} className="sidebar-branch-chevron" />
         </button>
         {links.map((link) => (
@@ -120,15 +103,9 @@ export default function Sidebar({ isOpen = false, onClose }: { isOpen?: boolean;
             className="sidebar-link"
             title={link.label}
             onClick={onClose}
-            aria-label={link.to === '/releases' && pending ? `${link.label}, ${pending} waiting for approval` : undefined}
           >
             <span className={`sidebar-icon sidebar-icon-${link.icon}`} aria-hidden="true" />
             <span className="sidebar-label">{link.label}</span>
-            {link.to === '/releases' && pending > 0 && (
-              <span className="sidebar-badge" aria-hidden="true">
-                {badgeText(pending)}
-              </span>
-            )}
           </NavLink>
         ))}
       </nav>
@@ -154,8 +131,8 @@ export default function Sidebar({ isOpen = false, onClose }: { isOpen?: boolean;
   )
 }
 
-// What can be opened, in a card beside the sidebar: the user's two sections, or for the manager
-// everyone's, with the requests waiting in each. Arrow keys move between them, Escape closes it,
+// What can be opened, in a card beside the sidebar: the user's two sections, or for the admin
+// everyone's. Arrow keys move between them, Escape closes it,
 // and pressing outside it (except on its trigger) closes it too.
 interface SectionCardProps {
   id: string
@@ -206,10 +183,9 @@ function SectionCard({ id, section, ownerId, owners, triggerRef, onSelect, onClo
     items[next].focus()
   }
 
-  function options(optionOwner: string, pending?: Owner['pending']) {
+  function options(optionOwner: string) {
     return SECTIONS.map((s) => {
       const isCurrent = optionOwner === ownerId && s.value === section
-      const waiting = pending?.[s.value] ?? 0
       return (
         <button
           key={s.value}
@@ -223,7 +199,6 @@ function SectionCard({ id, section, ownerId, owners, triggerRef, onSelect, onClo
             {s.label.charAt(0)}
           </span>
           <span className="cost-center-option-label">{s.label}</span>
-          {waiting > 0 && <span className="cost-center-option-waiting">{waiting} waiting</span>}
           {isCurrent && <Icon src={checkIcon} tone="success" size={16} />}
         </button>
       )
@@ -248,7 +223,7 @@ function SectionCard({ id, section, ownerId, owners, triggerRef, onSelect, onClo
                   {o.name}
                   {!o.isActive && ' (disabled)'}
                 </p>
-                {options(o._id, o.pending)}
+                {options(o._id)}
               </div>
             ))
           : options(ownerId)}

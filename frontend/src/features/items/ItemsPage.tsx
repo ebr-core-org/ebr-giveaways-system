@@ -6,6 +6,7 @@ import { SelectField } from '../../components/ui/Fields'
 import Pagination from '../../components/ui/Pagination'
 import { items as itemsApi, type ItemQuery } from '../../api/endpoints'
 import { useQuery } from '../../hooks/useQuery'
+import { useSection } from '../section/useSection'
 import { formatDate, formatNumber } from '../../utils/format'
 import ItemPanel from './ItemPanel'
 import ItemFormPanel from './ItemFormPanel'
@@ -24,8 +25,10 @@ const SORT_OPTIONS = [
 ]
 
 // The Items list. Filters live in the URL, so a link or Back keeps them.
-// ?open=<id> shows an item's panel; ?panel=new|receive opens the add-item or receive form.
+// ?open=<id> shows an item's panel; ?panel=new|receive opens the add-item or receive form
+// (never in stock that is view only).
 export default function ItemsPage() {
+  const { canEdit } = useSection()
   const [params, setParams] = useSearchParams()
   const query: ItemQuery = {
     search: params.get('search') ?? '',
@@ -38,7 +41,7 @@ export default function ItemsPage() {
   }
   const searchTimer = useRef<number | undefined>(undefined)
   const openId = params.get('open')
-  const panel = params.get('panel')
+  const panel = canEdit ? params.get('panel') : null
 
   const list = useQuery(() => itemsApi.list(query), [params.toString().replace(/&?(open|panel)=[^&]*/g, '')])
   const facets = useQuery(itemsApi.facets, [])
@@ -67,12 +70,14 @@ export default function ItemsPage() {
             <h1>Items</h1>
             <p>Every item, where it's kept, and how many are left.</p>
           </div>
-          <div className="page-actions">
-            <Button variant="secondary" onClick={() => set({ panel: 'receive', open: null }, { keepPage: true })}>
-              Receive stock
-            </Button>
-            <Button onClick={() => set({ panel: 'new', open: null }, { keepPage: true })}>Add item</Button>
-          </div>
+          {canEdit && (
+            <div className="page-actions">
+              <Button variant="secondary" onClick={() => set({ panel: 'receive', open: null }, { keepPage: true })}>
+                Receive stock
+              </Button>
+              <Button onClick={() => set({ panel: 'new', open: null }, { keepPage: true })}>Add item</Button>
+            </div>
+          )}
         </header>
 
         <div className="toolbar">

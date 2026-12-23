@@ -6,6 +6,7 @@ import Pagination from '../../components/ui/Pagination'
 import StatusPill from '../../components/ui/StatusPill'
 import { releases } from '../../api/endpoints'
 import { useQuery } from '../../hooks/useQuery'
+import { useSection } from '../section/useSection'
 import { formatDate, formatNumber } from '../../utils/format'
 import ReleasePanel from './ReleasePanel'
 import NewReleasePanel from './NewReleasePanel'
@@ -16,8 +17,10 @@ const TABS = [
   { value: 'all', label: 'All', statuses: [] },
 ]
 
-// What went out, and to whom. ?open=<id> shows one; ?new=1 (or an item ID) opens the form.
+// What went out, and to whom. ?open=<id> shows one; ?new=1 (or an item ID) opens the form
+// (never in stock that is view only).
 export default function ReleasesPage() {
+  const { canEdit } = useSection()
   const [params, setParams] = useSearchParams()
   const tab = TABS.find((t) => t.value === params.get('tab')) ?? TABS[0]
   const search = params.get('search') ?? ''
@@ -25,7 +28,7 @@ export default function ReleasesPage() {
   const to = params.get('to') ?? ''
   const page = Number(params.get('page')) || 1
   const openId = params.get('open')
-  const newFor = params.get('new')
+  const newFor = canEdit ? params.get('new') : null
   const searchTimer = useRef<number | undefined>(undefined)
 
   const list = useQuery(() => releases.list({ status: tab.statuses, search, from, to, page }), [tab.value, search, from, to, page])
@@ -49,9 +52,11 @@ export default function ReleasesPage() {
             <h1>Releases</h1>
             <p>What went out, who received it, and why.</p>
           </div>
-          <div className="page-actions">
-            <Button onClick={() => set({ new: '1', open: null }, { keepPage: true })}>New release</Button>
-          </div>
+          {canEdit && (
+            <div className="page-actions">
+              <Button onClick={() => set({ new: '1', open: null }, { keepPage: true })}>New release</Button>
+            </div>
+          )}
         </header>
 
         <div className="tabs" role="tablist">

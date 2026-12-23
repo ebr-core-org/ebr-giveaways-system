@@ -319,6 +319,12 @@
   background: var(--color-danger-soft);
 }
 
+/* In the app bar, while someone else's stock is open. */
+.status-view-only {
+  color: var(--color-warning);
+  background: var(--color-warning-soft);
+}
+
 /* Forms inside side panels. */
 .form-stack {
   display: grid;
@@ -434,6 +440,19 @@
 .checkbox input {
   width: 18px;
   height: 18px;
+}
+
+/* Checkboxes under one label (UsersPage.tsx). */
+.checkbox-group {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.checkbox-group legend {
+  margin-bottom: var(--space-2);
 }
 
 /* Import page (features/import/ImportPage.tsx). */

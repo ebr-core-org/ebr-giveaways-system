@@ -6,7 +6,8 @@ export const SECTIONS: { value: Section; label: string }[] = [
   { value: 'office', label: 'Office Supplies' },
 ]
 
-export const DEFAULT_SECTION: Section = 'giveaways'
+// What a new user keeps unless the admin says otherwise.
+export const DEFAULT_SECTIONS: Section[] = ['giveaways']
 
 export const isSection = (value: unknown): value is Section => SECTIONS.some((s) => s.value === value)
 

@@ -34,6 +34,7 @@ async function main() {
   console.log(`Database: ${mongoose.connection.host} / ${mongoDbName}, section ${SECTION_LABELS[section]}`);
   const owner = await User.findOne({ userId: ownerUser });
   if (!owner) throw new Error(`No account "${ownerUser}" in ${mongoDbName}. Create it first on the Users page.`);
+  if (!owner.sections.includes(section)) throw new Error(`${owner.name} does not keep ${SECTION_LABELS[section]}. Turn it on for them on the Users page first.`);
   console.log(`Stock of ${owner.name} (${owner.userId})`);
 
   const report = await importWorkbook({ rows, scope: { owner: owner._id, section }, ownerName: owner.name, apply });

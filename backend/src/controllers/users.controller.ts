@@ -1,8 +1,12 @@
 import type { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import User from '../models/User';
+import Item from '../models/Item';
+import Release from '../models/Release';
+import Transaction from '../models/Transaction';
 import HttpError from '../utils/httpError';
 import { isRole, ROLES } from '../config/roles';
+import { DEFAULT_SECTIONS, isSection, SECTION_LABELS, SECTIONS, type Section } from '../config/sections';
 import { record } from '../services/audit.service';
 import { parseObjectId } from '../utils/parse';
 import { lockedUntilByUser, unlockUser as clearUserLock } from '../services/loginThrottle.service';
@@ -20,15 +24,34 @@ function parsePassword(value: unknown) {
   return password;
 }
 
-// GET /api/users — every account, for the admin's Users page.
-export async function listUsers(req: Request, res: Response) {
-  const users = await User.find().sort({ name: 1, userId: 1 }).select('userId name role isActive lastLoginAt createdAt').lean();
-  // lockedUntil: when a user locked out by wrong passwords may try again, or null.
-  const locks = await lockedUntilByUser(users.map((u) => u.userId));
-  res.json({ users: users.map((u) => ({ ...u, lockedUntil: locks.get(u.userId) ?? null })) });
+// The sections sent, checked, without repeats and in the usual order.
+function parseSections(value: unknown): Section[] {
+  if (!Array.isArray(value) || !value.every(isSection)) throw new HttpError(400, `Sections must be a list of: ${SECTIONS.join(', ')}`);
+  return SECTIONS.filter((s) => value.includes(s));
 }
 
-// POST /api/users { userId, name, password, role }
+function needsSection(role: string, sections: readonly Section[]) {
+  if (role === 'encoder' && !sections.length) throw new HttpError(400, 'Pick at least one kind of stock the user keeps');
+}
+
+// A section with records can't be taken away: they would be hidden from everyone.
+async function refuseIfUsed(owner: mongoose.Types.ObjectId, sections: Section[]) {
+  for (const section of sections) {
+    const scope = { owner, section };
+    const used = (await Promise.all([Item.exists(scope), Release.exists(scope), Transaction.exists(scope)])).some(Boolean);
+    if (used) throw new HttpError(409, `${SECTION_LABELS[section]} still has items or releases, so it can't be removed.`);
+  }
+}
+
+// GET /api/users — every account, for the admin's Users page.
+export async function listUsers(req: Request, res: Response) {
+  const users = await User.find().sort({ name: 1, userId: 1 }).select('userId name role sections isActive lastLoginAt createdAt').lean();
+  // lockedUntil: when a user locked out by wrong passwords may try again, or null.
+  const locks = await lockedUntilByUser(users.map((u) => u.userId));
+  res.json({ users: users.map((u) => ({ ...u, sections: u.sections ?? DEFAULT_SECTIONS, lockedUntil: locks.get(u.userId) ?? null })) });
+}
+
+// POST /api/users { userId, name, password, role, sections? }
 export async function createUser(req: Request, res: Response) {
   const userId = String(req.body?.userId ?? '').trim().toLowerCase();
   const name = String(req.body?.name ?? '').trim();
@@ -36,9 +59,11 @@ export async function createUser(req: Request, res: Response) {
   if (!userId || !name || !req.body?.password) throw new HttpError(400, 'Enter an ID, name, and password');
   const password = parsePassword(req.body.password);
   if (!isRole(role)) throw new HttpError(400, `Role must be one of: ${ROLES.join(', ')}`);
+  const sections = req.body.sections === undefined ? [...DEFAULT_SECTIONS] : parseSections(req.body.sections);
+  needsSection(role, sections);
   if (await User.exists({ userId })) throw new HttpError(409, 'That ID is already taken');
 
-  const user = new User({ userId, name, role });
+  const user = new User({ userId, name, role, sections });
   await (user as unknown as WithSetPassword).setPassword(password);
   try {
     await user.save();
@@ -49,11 +74,11 @@ export async function createUser(req: Request, res: Response) {
     throw err;
   }
 
-  await record(req, { action: 'user.create', target: { type: 'user', id: user._id, label: label(user) }, details: { userId, name, role } });
+  await record(req, { action: 'user.create', target: { type: 'user', id: user._id, label: label(user) }, details: { userId, name, role, sections } });
   res.status(201).json({ user });
 }
 
-// PATCH /api/users/:id { name?, role?, isActive? }. No one can disable their own account or
+// PATCH /api/users/:id { name?, role?, sections?, isActive? }. No one can disable their own account or
 // take away their own admin role, so there is always an active admin.
 export async function updateUser(req: Request, res: Response) {
   const id = parseObjectId(req.params.id, 'User');
@@ -62,7 +87,7 @@ export async function updateUser(req: Request, res: Response) {
   if (!user) throw new HttpError(404, 'User not found');
   const self = user._id.equals(req.user!._id);
 
-  const updates: { name?: string; role?: string; isActive?: boolean } = {};
+  const updates: { name?: string; role?: string; sections?: Section[]; isActive?: boolean } = {};
   if (body.name !== undefined) {
     const name = typeof body.name === 'string' ? body.name.trim() : '';
     if (!name) throw new HttpError(400, 'Enter a name');
@@ -74,6 +99,13 @@ export async function updateUser(req: Request, res: Response) {
     if (self && body.role !== 'admin') throw new HttpError(409, "You can't remove your own admin role.");
     updates.role = body.role;
   }
+  const current = [...user.sections];
+  if (body.sections !== undefined) {
+    const sections = parseSections(body.sections);
+    await refuseIfUsed(user._id, current.filter((s) => !sections.includes(s)));
+    updates.sections = sections;
+  }
+  needsSection(updates.role ?? user.role, updates.sections ?? current);
   if (body.isActive !== undefined) {
     if (typeof body.isActive !== 'boolean') throw new HttpError(400, 'isActive must be true or false');
     if (self && !body.isActive) throw new HttpError(409, "You can't disable your own account.");
@@ -82,8 +114,9 @@ export async function updateUser(req: Request, res: Response) {
 
   const changes: Record<string, { from: unknown; to: unknown }> = {};
   for (const [field, to] of Object.entries(updates)) {
-    const from = (user as unknown as Record<string, unknown>)[field];
-    if (from !== to) changes[field] = { from, to };
+    const from = field === 'sections' ? current : (user as unknown as Record<string, unknown>)[field];
+    // As text, so two equal lists of sections count as the same.
+    if (String(from) !== String(to)) changes[field] = { from, to };
   }
   if (Object.keys(changes).length) {
     user.set(updates);

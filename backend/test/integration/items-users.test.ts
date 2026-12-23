@@ -5,7 +5,7 @@ const require = createRequire(import.meta.url);
 const request = require('supertest') as typeof import('supertest');
 const app = require('../../src/app') as typeof import('../../src/app');
 const db = require('../helpers/db') as typeof import('../helpers/db');
-const { PASSWORD, createUser } = require('../helpers/factories') as typeof import('../helpers/factories');
+const { PASSWORD, createUser, createItem } = require('../helpers/factories') as typeof import('../helpers/factories');
 const { as } = require('../helpers/api') as typeof import('../helpers/api');
 
 beforeAll(() => db.connect(inject('mongoUri')));
@@ -76,6 +76,26 @@ describe('users', () => {
     expect((await as(admin).post('/api/users', body)).status).toBe(201);
     expect((await as(admin).post('/api/users', body)).status).toBe(409);
     expect((await as(admin).post('/api/users', { ...body, userId: 'short', password: 'x' })).status).toBe(400);
+  });
+
+  it('sets which sections a user keeps, never removing one with records', async () => {
+    const admin = await createUser({ role: 'admin' });
+    const body = { userId: 'maria', name: 'Maria', password: 'longenough', role: 'encoder' };
+    expect((await as(admin).post('/api/users', { ...body, sections: [] })).status).toBe(400);
+    expect((await as(admin).post('/api/users', { ...body, sections: ['nonsense'] })).status).toBe(400);
+    const created = (await as(admin).post('/api/users', { ...body, sections: ['office', 'giveaways'] })).body.user;
+    expect(created.sections).toEqual(['giveaways', 'office']);
+
+    const set = (sections: string[]) => as(admin).patch(`/api/users/${created._id}`, { sections });
+    expect((await set([])).status).toBe(400);
+    await createItem(created, { section: 'giveaways' });
+    const refused = await set(['office']);
+    expect(refused.status).toBe(409);
+    expect(refused.body.message).toMatch(/Giveaways still has items/);
+    expect((await set(['giveaways'])).body.user.sections).toEqual(['giveaways']);
+    // Saving the same list again is not a change.
+    await set(['giveaways']);
+    expect((await as(admin).get('/api/audit?type=user')).body.entries.filter((e: { action: string }) => e.action === 'user.update')).toHaveLength(1);
   });
 
   it("an admin can't disable themselves or drop their own admin role", async () => {

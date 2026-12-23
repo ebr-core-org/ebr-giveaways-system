@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 import { ROLES } from '../config/roles';
+import { DEFAULT_SECTIONS, SECTIONS } from '../config/sections';
 
 const SALT_ROUNDS = 12;
 
@@ -12,6 +13,8 @@ const userSchema = new mongoose.Schema(
     name: { type: String, required: true, trim: true, maxlength: 80 },
     passwordHash: { type: String, required: true, select: false },
     role: { type: String, enum: ROLES, default: 'encoder' },
+    // Which kinds of stock they keep. (.lean() reads skip the default: use ?? DEFAULT_SECTIONS there.)
+    sections: { type: [{ type: String, enum: SECTIONS }], default: () => [...DEFAULT_SECTIONS] },
     isActive: { type: Boolean, default: true },
     lastLoginAt: Date,
   },

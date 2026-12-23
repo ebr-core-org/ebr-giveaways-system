@@ -10,18 +10,21 @@ export interface User {
   userId: string
   name: string
   role: Role
+  // Which kinds of stock they keep.
+  sections: Section[]
   isActive: boolean
   lastLoginAt?: string | null
   createdAt?: string
   lockedUntil?: string | null
 }
 
-// A user whose stock the admin can open.
+// A user whose stock can be opened.
 export interface Owner {
   _id: string
   userId: string
   name: string
   role: Role
+  sections: Section[]
   isActive: boolean
 }
 

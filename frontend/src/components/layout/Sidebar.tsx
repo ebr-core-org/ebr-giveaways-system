@@ -73,7 +73,7 @@ export default function Sidebar({ isOpen = false, onClose }: { isOpen?: boolean;
       {isOpen && <div className="sidebar-backdrop" aria-hidden="true" onClick={onClose} />}
       {/* Stays expanded while the section card is open, so the card stays beside it. */}
       <nav id="app-nav" ref={navRef} className={`sidebar-panel ${isPickerOpen ? 'is-pinned' : ''}`} aria-label="Main">
-        {/* Collapsed: the section's initial. Expanded: its name (and whose it is, for the admin), in
+        {/* Collapsed: the section's initial. Expanded: its name and whose it is, in
             a button that opens the card to switch. */}
         <button
           ref={triggerRef}
@@ -131,14 +131,12 @@ export default function Sidebar({ isOpen = false, onClose }: { isOpen?: boolean;
   )
 }
 
-// What can be opened, in a card beside the sidebar: the user's two sections, or for the admin
-// everyone's. Arrow keys move between them, Escape closes it,
+// What can be opened, in a card beside the sidebar: every user, with the sections they keep. Arrow keys move between them, Escape closes it,
 // and pressing outside it (except on its trigger) closes it too.
 interface SectionCardProps {
   id: string
   section: Section
   ownerId: string
-  // Empty for an encoder, who only has their own stock.
   owners: Owner[]
   triggerRef: RefObject<HTMLButtonElement | null>
   onSelect: (ownerId: string, section: Section) => void
@@ -178,13 +176,14 @@ function SectionCard({ id, section, ownerId, owners, triggerRef, onSelect, onClo
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
     event.preventDefault()
     const items = [...cardRef.current!.querySelectorAll<HTMLElement>('[role="menuitemradio"]')]
+    if (!items.length) return
     const index = items.indexOf(document.activeElement as HTMLElement)
     const next = (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length
     items[next].focus()
   }
 
-  function options(optionOwner: string) {
-    return SECTIONS.map((s) => {
+  function options({ _id: optionOwner, sections }: Owner) {
+    return SECTIONS.filter((s) => sections.includes(s.value)).map((s) => {
       const isCurrent = optionOwner === ownerId && s.value === section
       return (
         <button
@@ -209,24 +208,23 @@ function SectionCard({ id, section, ownerId, owners, triggerRef, onSelect, onClo
     <div id={id} ref={cardRef} className="cost-center-card" onKeyDown={handleKeyDown}>
       <div className="cost-center-card-header">
         <p id={titleId} className="cost-center-card-title">
-          {owners.length ? 'Whose stock' : 'Sections'}
+          Whose stock
         </p>
         <p className="cost-center-card-hint">
-          {owners.length ? "Pages show this user's items, releases and stock." : "Pages show this section's items, releases and stock."}
+          Pages show this user's items, releases and stock.
         </p>
       </div>
       <div role="menu" aria-labelledby={titleId}>
-        {owners.length
-          ? owners.map((o) => (
-              <div key={o._id} role="group" aria-label={o.name}>
-                <p className="cost-center-group" aria-hidden="true">
-                  {o.name}
-                  {!o.isActive && ' (disabled)'}
-                </p>
-                {options(o._id)}
-              </div>
-            ))
-          : options(ownerId)}
+        {owners.map((o) => (
+          <div key={o._id} role="group" aria-label={o.name}>
+            <p className="cost-center-group" aria-hidden="true">
+              {o.name}
+              {!o.isActive && ' (disabled)'}
+            </p>
+            {options(o)}
+          </div>
+        ))}
+        {owners.length === 0 && <p className="cost-center-group">No one keeps stock yet.</p>}
       </div>
     </div>
   )

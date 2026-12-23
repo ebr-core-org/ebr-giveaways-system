@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { server } from '../../../test/server'
 import type { Release } from '../../api/types'
+import { SectionContext } from '../section/SectionContext'
 import ReleasePanel from './ReleasePanel'
 
 const released: Release = {
@@ -35,11 +36,7 @@ describe('ReleasePanel', () => {
         return HttpResponse.json({ release: { ...released, status: 'voided', voidNote: 'Wrong item', voidedBy: { _id: 'e1', name: 'Encoder' }, voidedAt: '2026-12-15T03:00:00.000Z' } })
       }),
     )
-    render(
-      <MemoryRouter>
-        <ReleasePanel id="r1" onClose={vi.fn()} onChanged={onChanged} />
-      </MemoryRouter>,
-    )
+    renderPanel({ onChanged })
     await userEvent.click(await screen.findByRole('button', { name: 'Void release' }))
     await userEvent.click(dialogButton('Void'))
     expect(await screen.findByRole('alert')).toHaveTextContent('Say why')
@@ -52,7 +49,24 @@ describe('ReleasePanel', () => {
     expect(onChanged).toHaveBeenCalled()
     expect(screen.queryByRole('button', { name: 'Void release' })).not.toBeInTheDocument()
   })
+
+  it("only shows the release in someone else's stock", async () => {
+    server.use(http.get('/api/releases/r1', () => HttpResponse.json({ release: released })))
+    renderPanel({ canEdit: false })
+    expect(await screen.findByText('GY Cap Blue')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Void release' })).not.toBeInTheDocument()
+  })
 })
+
+function renderPanel({ canEdit = true, onChanged = vi.fn() }) {
+  render(
+    <SectionContext.Provider value={{ section: 'giveaways', ownerId: 'e1', otherOwner: null, owners: [], canEdit, setScope: vi.fn(), reloadOwners: vi.fn() }}>
+      <MemoryRouter>
+        <ReleasePanel id="r1" onClose={vi.fn()} onChanged={onChanged} />
+      </MemoryRouter>
+    </SectionContext.Provider>,
+  )
+}
 
 // The confirm button inside the open dialog (the panel has a button with the same name).
 function dialogButton(name: string) {

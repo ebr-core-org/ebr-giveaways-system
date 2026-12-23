@@ -82,6 +82,17 @@ npm run import:workbook -- /path/to/workbook.xlsm --user <username>   # dry run:
 npm run import:workbook -- /path/to/workbook.xlsm --user <username> --section office --apply   # save
 ```
 
+### Set every item's low stock alert at once
+
+```bash
+cd backend
+npm run set:stock-alert               # dry run: alert at 2, every user, both sections
+npm run set:stock-alert -- --apply    # save
+```
+
+Options: `--alert <number>`, `--user <username>`, `--section giveaways|office`. It replaces alerts
+already set to another number; the dry run lists those. Check the database name it prints first.
+
 ### Clear test data before the real import
 
 The app has no wipe button on purpose. Clear a section from the command line (dry run first, and

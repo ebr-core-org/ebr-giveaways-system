@@ -16,6 +16,7 @@
     "seed:admin": "tsx scripts/seed-admin.ts",
     "import:workbook": "tsx scripts/import-workbook.ts",
     "wipe:section": "tsx scripts/wipe-section.ts",
+    "set:stock-alert": "tsx scripts/set-stock-alert.ts",
     "typecheck": "tsc -p . && tsc -p test"
   },
   "keywords": [],

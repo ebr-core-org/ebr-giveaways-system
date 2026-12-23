@@ -1,5 +1,5 @@
 import api, { cleanParams } from './client'
-import type { AuditEntry, Entry, Item, Owner, Release, User } from './types'
+import type { AuditEntry, Entry, Item, Owner, Release, Section, User } from './types'
 
 // Every API call the screens make, in one place.
 
@@ -94,13 +94,13 @@ export const reports = {
     api.get<Blob>(`/reports/${kind}`, { params: { ...params, format: 'xlsx' }, responseType: 'blob' }),
 }
 
-// Whose stock the admin can open.
+// Whose stock can be opened.
 export const listOwners = () => api.get<{ owners: Owner[] }>('/owners').then((r) => r.data.owners)
 
 export const users = {
   list: () => api.get<{ users: User[] }>('/users').then((r) => r.data.users),
-  create: (body: { userId: string; name: string; password: string; role: string }) => api.post<{ user: User }>('/users', body).then((r) => r.data.user),
-  update: (id: string, body: Partial<Pick<User, 'name' | 'role' | 'isActive'>>) => api.patch<{ user: User }>(`/users/${id}`, body).then((r) => r.data.user),
+  create: (body: { userId: string; name: string; password: string; role: string; sections: Section[] }) => api.post<{ user: User }>('/users', body).then((r) => r.data.user),
+  update: (id: string, body: Partial<Pick<User, 'name' | 'role' | 'sections' | 'isActive'>>) => api.patch<{ user: User }>(`/users/${id}`, body).then((r) => r.data.user),
   resetPassword: (id: string, password: string) => api.post(`/users/${id}/password`, { password }),
   unlock: (id: string) => api.post<{ unlocked: boolean }>(`/users/${id}/unlock`).then((r) => r.data.unlocked),
 }

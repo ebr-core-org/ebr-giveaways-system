@@ -8,6 +8,7 @@ import { items as itemsApi, stock } from '../../api/endpoints'
 import { getErrorMessage } from '../../api/client'
 import type { Entry } from '../../api/types'
 import { useQuery } from '../../hooks/useQuery'
+import { useSection } from '../section/useSection'
 import { formatDate, formatNumber } from '../../utils/format'
 import { entryDetails } from '../../utils/entries'
 import ItemFormPanel from './ItemFormPanel'
@@ -15,8 +16,10 @@ import CountPanel from '../stock/CountPanel'
 import ReceivePanel from '../stock/ReceivePanel'
 
 // One item: its details and its stock card (every entry with the
-// balance after it). Edit, receive, count and archive from here.
+// balance after it). Edit, receive, count and archive from here,
+// except in stock that is view only.
 export default function ItemPanel({ id, onClose, onChanged }: { id: string; onClose: () => void; onChanged: () => void }) {
+  const { canEdit } = useSection()
   const { data, error, reload } = useQuery(() => itemsApi.get(id), [id])
   const facets = useQuery(itemsApi.facets, [])
   const [mode, setMode] = useState<'view' | 'edit' | 'count' | 'receive'>('view')
@@ -57,7 +60,7 @@ export default function ItemPanel({ id, onClose, onChanged }: { id: string; onCl
       subtitle={item ? `${item.itemId} · ${item.typeDesign || 'No type'} · Box ${item.boxNo || '—'}` : undefined}
       onClose={onClose}
       footer={
-        item && !item.archivedAt ? (
+        canEdit && item && !item.archivedAt ? (
           <>
             <Button variant="secondary" onClick={() => setMode('edit')}>
               Edit
@@ -96,7 +99,7 @@ export default function ItemPanel({ id, onClose, onChanged }: { id: string; onCl
             )}
           </dl>
 
-          {!item.archivedAt && item.balance > 0 && (
+          {canEdit && !item.archivedAt && item.balance > 0 && (
             <p style={{ marginTop: 'var(--space-4)' }}>
               <Link to={`/releases?new=${item._id}`}>Release this item →</Link>
             </p>
@@ -129,7 +132,7 @@ export default function ItemPanel({ id, onClose, onChanged }: { id: string; onCl
                       {entry.createdBy && <div className="muted">by {entry.createdBy.name}</div>}
                     </td>
                     <td>
-                      {entry.type !== 'OUT' && (
+                      {canEdit && entry.type !== 'OUT' && (
                         <Button variant="ghost" size="sm" onClick={() => setRollback(entry)}>
                           Roll back
                         </Button>
@@ -148,17 +151,19 @@ export default function ItemPanel({ id, onClose, onChanged }: { id: string; onCl
             </table>
           </div>
 
-          <p style={{ marginTop: 'var(--space-5)' }}>
-            {item.archivedAt ? (
-              <Button variant="secondary" isLoading={isBusy} onClick={() => run(() => itemsApi.restore(item._id))}>
-                Restore item
-              </Button>
-            ) : (
-              <Button variant="ghost" isLoading={isBusy} onClick={() => run(() => itemsApi.archive(item._id))}>
-                Archive item
-              </Button>
-            )}
-          </p>
+          {canEdit && (
+            <p style={{ marginTop: 'var(--space-5)' }}>
+              {item.archivedAt ? (
+                <Button variant="secondary" isLoading={isBusy} onClick={() => run(() => itemsApi.restore(item._id))}>
+                  Restore item
+                </Button>
+              ) : (
+                <Button variant="ghost" isLoading={isBusy} onClick={() => run(() => itemsApi.archive(item._id))}>
+                  Archive item
+                </Button>
+              )}
+            </p>
+          )}
         </>
       )}
 

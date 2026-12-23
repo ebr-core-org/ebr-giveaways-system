@@ -1,13 +1,14 @@
 import type { Request, Response } from 'express';
 import User from '../models/User';
 import Item from '../models/Item';
+import { DEFAULT_SECTIONS } from '../config/sections';
 
-// GET /api/owners (admin) — whose stock can be opened: every encoder, and anyone else who has items
+// GET /api/owners — whose stock can be opened, and which sections they keep: every encoder, and anyone else who has items
 // (an encoder made admin, say). Not the admin themselves otherwise: they keep no stock.
 export async function listOwners(req: Request, res: Response) {
   const owners = await User.find({ $or: [{ role: 'encoder' }, { _id: { $in: await Item.distinct('owner') } }] })
     .sort({ name: 1, userId: 1 })
-    .select('userId name role isActive')
+    .select('userId name role isActive sections')
     .lean();
-  res.json({ owners });
+  res.json({ owners: owners.map((o) => ({ ...o, sections: o.sections ?? DEFAULT_SECTIONS })) });
 }

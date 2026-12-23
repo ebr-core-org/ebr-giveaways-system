@@ -15,9 +15,10 @@ import { listAuditLog } from '../controllers/audit.controller';
 import { getHealth } from '../controllers/health.controller';
 import { listOwners } from '../controllers/owners.controller';
 import { importFile } from '../controllers/import.controller';
-import { requireAuth, requireAdmin } from '../middleware/auth';
+import { requireAuth, requireAdmin, viewStock, changeStock } from '../middleware/auth';
 
 // Every API route in one place. Signed in: requireAuth. Admin only: requireAdmin.
+// Stock: viewStock to read (everyone), changeStock to change (its owner and the admin).
 const api = Router();
 
 api.get('/health', getHealth);
@@ -32,34 +33,34 @@ api.patch('/users/:id', requireAuth, requireAdmin, updateUser);
 api.post('/users/:id/password', requireAuth, requireAdmin, resetPassword);
 api.post('/users/:id/unlock', requireAuth, requireAdmin, unlockUser);
 
-// Whose stock the admin can open (the sidebar's picker).
-api.get('/owners', requireAuth, requireAdmin, listOwners);
+// Whose stock can be opened (the sidebar's picker).
+api.get('/owners', requireAuth, listOwners);
 
-api.get('/items', requireAuth, listItems);
-api.get('/items/facets', requireAuth, itemFacets);
-api.get('/items/:id', requireAuth, getItem);
-api.post('/items', requireAuth, createItem);
-api.patch('/items/:id', requireAuth, updateItem);
-api.post('/items/:id/archive', requireAuth, archiveItem);
-api.post('/items/:id/restore', requireAuth, restoreItem);
+api.get('/items', requireAuth, viewStock, listItems);
+api.get('/items/facets', requireAuth, viewStock, itemFacets);
+api.get('/items/:id', requireAuth, viewStock, getItem);
+api.post('/items', requireAuth, changeStock, createItem);
+api.patch('/items/:id', requireAuth, changeStock, updateItem);
+api.post('/items/:id/archive', requireAuth, changeStock, archiveItem);
+api.post('/items/:id/restore', requireAuth, changeStock, restoreItem);
 
-api.get('/stock', requireAuth, listEntries);
-api.post('/stock/receive', requireAuth, receiveStock);
-api.post('/stock/count', requireAuth, countStock);
-api.delete('/stock/:id', requireAuth, rollbackEntry);
+api.get('/stock', requireAuth, viewStock, listEntries);
+api.post('/stock/receive', requireAuth, changeStock, receiveStock);
+api.post('/stock/count', requireAuth, changeStock, countStock);
+api.delete('/stock/:id', requireAuth, changeStock, rollbackEntry);
 
-api.get('/releases', requireAuth, listReleases);
-api.post('/releases', requireAuth, createRelease);
-api.get('/releases/:id', requireAuth, getRelease);
-api.post('/releases/:id/void', requireAuth, voidRelease);
+api.get('/releases', requireAuth, viewStock, listReleases);
+api.post('/releases', requireAuth, changeStock, createRelease);
+api.get('/releases/:id', requireAuth, viewStock, getRelease);
+api.post('/releases/:id/void', requireAuth, changeStock, voidRelease);
 
-api.get('/reports/summary', requireAuth, summary);
-api.get('/reports/movement', requireAuth, movement);
-api.get('/reports/released', requireAuth, released);
+api.get('/reports/summary', requireAuth, viewStock, summary);
+api.get('/reports/movement', requireAuth, viewStock, movement);
+api.get('/reports/released', requireAuth, viewStock, released);
 
-api.get('/dashboard', requireAuth, getDashboard);
+api.get('/dashboard', requireAuth, viewStock, getDashboard);
 api.get('/audit', requireAuth, requireAdmin, listAuditLog);
 // The workbook arrives as the raw request body (no form encoding), up to 20 MB.
-api.post('/import', requireAuth, requireAdmin, express.raw({ type: () => true, limit: '20mb' }), importFile);
+api.post('/import', requireAuth, requireAdmin, changeStock, express.raw({ type: () => true, limit: '20mb' }), importFile);
 
 export = api;

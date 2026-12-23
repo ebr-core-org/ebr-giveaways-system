@@ -7,10 +7,13 @@ import ConfirmDialog from '../../components/ui/ConfirmDialog'
 import { releases } from '../../api/endpoints'
 import { getErrorMessage } from '../../api/client'
 import { useQuery } from '../../hooks/useQuery'
+import { useSection } from '../section/useSection'
 import { formatDate, formatNumber } from '../../utils/format'
 
-// One release: what, to whom and why. One entered by mistake can be voided, with a reason.
+// One release: what, to whom and why. One entered by mistake can be voided, with a reason
+// (not in stock that is view only).
 export default function ReleasePanel({ id, onClose, onChanged }: { id: string; onClose: () => void; onChanged: () => void }) {
+  const { canEdit } = useSection()
   const { data: release, error, setData } = useQuery(() => releases.get(id), [id])
   const [isVoiding, setIsVoiding] = useState(false)
   const [note, setNote] = useState('')
@@ -46,6 +49,7 @@ export default function ReleasePanel({ id, onClose, onChanged }: { id: string; o
       subtitle={release ? `${release.recipient} · ${formatDate(release.date)}` : undefined}
       onClose={onClose}
       footer={
+        canEdit &&
         release?.status === 'released' && (
           <Button variant="ghost" onClick={() => setIsVoiding(true)}>
             Void release

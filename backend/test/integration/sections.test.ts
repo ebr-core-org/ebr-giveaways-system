@@ -5,6 +5,8 @@ const require = createRequire(import.meta.url);
 const db = require('../helpers/db') as typeof import('../helpers/db');
 const { createUser, createItem } = require('../helpers/factories') as typeof import('../helpers/factories');
 const { as } = require('../helpers/api') as typeof import('../helpers/api');
+const User = require('../../src/models/User') as typeof import('../../src/models/User');
+const Release = require('../../src/models/Release') as typeof import('../../src/models/Release');
 const Item = require('../../src/models/Item') as typeof import('../../src/models/Item');
 const Transaction = require('../../src/models/Transaction') as typeof import('../../src/models/Transaction');
 const AuditLog = require('../../src/models/AuditLog') as typeof import('../../src/models/AuditLog');
@@ -18,7 +20,7 @@ type TestUser = Awaited<ReturnType<typeof createUser>>;
 const PEN = { name: 'Ballpen Blue', typeDesign: 'PEN', boxNo: '1' };
 const idsOf = (res: { body: { items: { _id: string }[] } }) => res.body.items.map((i) => i._id);
 
-describe('each user has their own Giveaways and Office Supplies', () => {
+describe('each user has their own stock', () => {
   let admin: TestUser;
   let cedav: TestUser;
   let maria: TestUser;
@@ -35,7 +37,7 @@ describe('each user has their own Giveaways and Office Supplies', () => {
     expect(os.body.item).toMatchObject({ itemId: 'OS-00001', section: 'office', owner: cedav.id });
     expect(idsOf(await as(cedav, 'giveaways').get('/api/items'))).toEqual([ga.body.item._id]);
     expect(idsOf(await as(cedav, 'office').get('/api/items'))).toEqual([os.body.item._id]);
-    // Without a section (or an unknown one): Giveaways.
+    // Without a section (or an unknown one): the first they keep.
     expect(idsOf(await as(cedav, 'nonsense').get('/api/items'))).toEqual([ga.body.item._id]);
   });
 
@@ -47,31 +49,79 @@ describe('each user has their own Giveaways and Office Supplies', () => {
     expect((await as(maria).post('/api/items', PEN)).status).toBe(409);
   });
 
-  it("never shows or changes another encoder's stock, whoever they ask for", async () => {
+  it("lets an encoder view another user's stock, and change nothing in it", async () => {
     const item = await createItem(cedav);
     await as(cedav).post('/api/stock/receive', { date: '2026-12-01', lines: [{ item: item.id, quantity: 5 }] });
     const filed = await as(cedav).post('/api/releases', { date: '2026-12-02', recipient: 'Ana', approvedBy: 'Sir EBR', reason: 'Employee', lines: [{ item: item.id, quantity: 1 }] });
     const releaseId = filed.body.release._id;
+    const entry = await Transaction.findOne({ type: 'IN' }).lean();
+    const everything = async () => JSON.stringify([await Item.find().lean(), await Release.find().lean(), await Transaction.find().sort({ _id: 1 }).lean()]);
+    const before = await everything();
 
-    // X-Owner is for the admin only: an encoder's is ignored.
-    const spy = as(maria, 'giveaways', cedav);
-    expect((await spy.get('/api/items')).body.total).toBe(0);
-    expect((await spy.get('/api/stock')).body.total).toBe(0);
-    expect((await spy.get('/api/releases')).body.total).toBe(0);
-    expect((await spy.get('/api/items/facets')).body.boxes).toEqual([]);
-    expect((await spy.get('/api/dashboard')).body).toMatchObject({ itemCount: 0, releasedThisMonth: 0, recent: [] });
+    const viewer = as(maria, 'giveaways', cedav);
+    expect((await viewer.get('/api/items')).body.total).toBe(1);
+    expect((await viewer.get('/api/items/facets')).body.boxes).toEqual(['1']);
+    expect((await viewer.get(`/api/items/${item.id}`)).body.entries).toHaveLength(2);
+    expect((await viewer.get('/api/stock')).body.total).toBe(2);
+    expect((await viewer.get('/api/releases')).body.total).toBe(1);
+    expect((await viewer.get(`/api/releases/${releaseId}`)).status).toBe(200);
+    expect((await viewer.get('/api/dashboard')).body).toMatchObject({ itemCount: 1 });
     for (const report of ['summary?asOf=2026-12-31', 'movement?from=2026-12-01&to=2026-12-31', 'released?from=2026-12-01&to=2026-12-31']) {
-      expect((await spy.get(`/api/reports/${report}`)).body.rows).toEqual([]);
+      expect((await viewer.get(`/api/reports/${report}`)).body.rows).toHaveLength(1);
+      expect((await viewer.get(`/api/reports/${report}&format=xlsx`)).status).toBe(200);
     }
-    expect((await spy.get(`/api/items/${item.id}`)).status).toBe(404);
-    expect((await spy.patch(`/api/items/${item.id}`, { notes: 'x' })).status).toBe(404);
-    expect((await spy.get(`/api/releases/${releaseId}`)).status).toBe(404);
-    expect((await spy.post(`/api/releases/${releaseId}/void`, { note: 'x' })).status).toBe(404);
-    expect((await spy.post('/api/stock/receive', { date: '2026-12-01', lines: [{ item: item.id, quantity: 5 }] })).status).toBe(400);
-    expect((await spy.post('/api/stock/count', { item: item.id, date: '2026-12-01', countedQuantity: 9 })).status).toBe(400);
-    expect((await spy.post('/api/releases', { recipient: 'Ana', approvedBy: 'Sir EBR', reason: 'Employee', lines: [{ item: item.id, quantity: 1 }] })).status).toBe(400);
-    expect((await spy.get('/api/owners')).status).toBe(403);
-    expect(await Item.findById(item._id).lean()).toMatchObject({ balance: 4, notes: '' });
+
+    const changes = [
+      viewer.post('/api/items', PEN),
+      viewer.patch(`/api/items/${item.id}`, { notes: 'x' }),
+      viewer.post(`/api/items/${item.id}/archive`),
+      viewer.post(`/api/items/${item.id}/restore`),
+      viewer.post('/api/stock/receive', { date: '2026-12-01', lines: [{ item: item.id, quantity: 5 }] }),
+      viewer.post('/api/stock/count', { item: item.id, date: '2026-12-01', countedQuantity: 9 }),
+      viewer.delete(`/api/stock/${entry!._id}`),
+      viewer.post('/api/releases', { recipient: 'Ana', approvedBy: 'Sir EBR', reason: 'Employee', lines: [{ item: item.id, quantity: 1 }] }),
+      viewer.post(`/api/releases/${releaseId}/void`, { note: 'x' }),
+    ];
+    for (const change of changes) {
+      const res = await change;
+      expect(res.status).toBe(403);
+      expect(res.body.message).toBe('You can only view this stock');
+    }
+    // Nor by sending another user's records as if they were her own.
+    const own = as(maria, 'giveaways');
+    expect((await own.patch(`/api/items/${item.id}`, { notes: 'x' })).status).toBe(404);
+    expect((await own.delete(`/api/stock/${entry!._id}`)).status).toBe(404);
+    expect((await own.post(`/api/releases/${releaseId}/void`, { note: 'x' })).status).toBe(404);
+    expect((await own.post('/api/stock/receive', { date: '2026-12-01', lines: [{ item: item.id, quantity: 5 }] })).status).toBe(400);
+    expect(await everything()).toBe(before);
+  });
+
+  it('only opens the sections a user keeps, for everyone', async () => {
+    await User.updateOne({ _id: cedav._id }, { sections: ['giveaways'] });
+    for (const user of [as(cedav, 'office'), as(maria, 'office', cedav), as(admin, 'office', cedav)]) {
+      const res = await user.get('/api/items');
+      expect(res.status).toBe(403);
+      expect(res.body.message).toBe('Cedav Caryl does not keep Office Supplies');
+    }
+    expect((await as(cedav, 'office').post('/api/items', PEN)).status).toBe(403);
+    expect((await as(admin, 'office', cedav).post('/api/items', PEN)).status).toBe(403);
+    expect(await Item.countDocuments()).toBe(0);
+    // Pages that aren't about stock still work with that section picked.
+    expect((await as(cedav, 'office').get('/api/auth/me')).status).toBe(200);
+    expect((await as(cedav, 'office').get('/api/owners')).status).toBe(200);
+  });
+
+  it('an account from before sections were set keeps Giveaways, with all its stock', async () => {
+    const item = await createItem(cedav);
+    await as(cedav).post('/api/stock/receive', { date: '2026-12-01', lines: [{ item: item.id, quantity: 5 }] });
+    await User.collection.updateOne({ _id: cedav._id }, { $unset: { sections: 1 } });
+
+    expect((await as(cedav).get('/api/auth/me')).body.user.sections).toEqual(['giveaways']);
+    expect((await as(maria).get('/api/owners')).body.owners[0]).toMatchObject({ name: 'Cedav Caryl', sections: ['giveaways'] });
+    expect((await as(admin).get('/api/users')).body.users.find((u: { _id: string }) => u._id === cedav.id).sections).toEqual(['giveaways']);
+    expect((await as(cedav, 'giveaways').get('/api/items')).body.items[0]).toMatchObject({ _id: item.id, balance: 5 });
+    expect((await as(cedav, 'giveaways').patch(`/api/items/${item.id}`, { notes: 'mine' })).status).toBe(200);
+    expect((await as(cedav, 'office').get('/api/items')).status).toBe(403);
   });
 
   it('has its own release reasons in each section', async () => {
@@ -132,7 +182,7 @@ describe('each user has their own Giveaways and Office Supplies', () => {
     expect(await Item.countDocuments()).toBe(1);
   });
 
-  it('lists whose stock the admin can open: not admins, unless they have items', async () => {
+  it('lists whose stock can be opened: not admins, unless they have items', async () => {
     const names = async () => (await as(admin).get('/api/owners')).body.owners.map((o: { name: string }) => o.name);
     expect(await names()).toEqual(['Cedav Caryl', 'Maria Cruz']);
     await createItem(await createUser({ role: 'admin', name: 'Was an encoder' }));

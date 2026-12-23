@@ -9,10 +9,11 @@ inventory system's.
 
 ## How it works
 
-- **Every user has their own Giveaways and Office Supplies.** Same screens and process, but each
-  user's items, releases, stock entries and reports are theirs alone, in two separate sections.
-  Users switch between their two sections in the sidebar and never see another user's stock. The
-  admin can open anyone's from the same place, to help. Two users can have the same item (each with their own quantity).
+- **Every user keeps their own stock**, in Giveaways, Office Supplies or both. The admin picks which
+  on the Users page (Giveaways only, unless changed); a section with records can't be taken away.
+  Same screens and process, but each section has its own items, releases, stock entries and reports.
+- **Everyone can view everyone's stock** (and download its reports) from the picker in the sidebar,
+  but only its owner and the admin can change it. For others it says "View only". Two users can have the same item (each with their own quantity).
 - Item IDs are GA-00001 in Giveaways and OS-00001 in Office Supplies; release numbers are
   REL-00001. All users share these series, so a number only ever means one item or release.
 - **Items** have an item ID, a name, a type and a box / plastic number.
@@ -31,8 +32,9 @@ inventory system's.
 - **Activity log** (admin): who did what, kept for a year.
 
 Roles: **Admin** looks after the system: manages users, imports workbooks, sees the Activity log,
-and can open any user's stock. Admins keep no stock of their own. **Encoder** is a user with their
-own stock: they add, receive, count and release items, and undo their own mistakes.
+and can change any user's stock. Admins keep no stock of their own. **Encoder** is a user with their
+own stock: they add, receive, count and release items, and undo their own mistakes. They can view
+everyone else's.
 
 ## Run it locally
 
@@ -67,7 +69,7 @@ CI runs both, plus type checks, lint and the production build, on every PR to `m
 The admin's **Import** page (sidebar) reads a workbook's Inventory sheet (the
 `EBR_Inventory_Giveaways.xlsm` layout) and saves its items, every IN as stock received, and every
 OUT as a release (one per recipient per day), into the user's section that is open in
-the sidebar: open the right user and section first, then import that user's file. **Check
+the sidebar (one they keep): open the right user and section first, then import that user's file. **Check
 file** shows what it holds and saves nothing; **Import** saves it all in one transaction. It only
 goes into an **empty** section and refuses to save unless every item's balance equals the
 workbook's last ENDING BALANCE. Everything is recorded as entered by that user.

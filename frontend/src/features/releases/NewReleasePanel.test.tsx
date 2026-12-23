@@ -21,7 +21,7 @@ describe('NewReleasePanel', () => {
     )
     const onSaved = vi.fn()
     render(
-      <SectionContext.Provider value={{ section: 'giveaways', ownerId: 'e1', otherOwner: null, owners: [], setScope: vi.fn(), reloadOwners: vi.fn() }}>
+      <SectionContext.Provider value={{ section: 'giveaways', ownerId: 'e1', otherOwner: null, owners: [], canEdit: true, setScope: vi.fn(), reloadOwners: vi.fn() }}>
         <NewReleasePanel onClose={vi.fn()} onSaved={onSaved} />
       </SectionContext.Provider>,
     )

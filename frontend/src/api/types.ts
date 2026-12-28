@@ -3,7 +3,7 @@
 export type Role = 'admin' | 'encoder'
 
 // Keep in step with backend/src/config/sections.ts.
-export type Section = 'giveaways' | 'office'
+export type Section = 'giveaways' | 'office' | 'batteries'
 
 export interface User {
   _id: string

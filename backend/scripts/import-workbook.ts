@@ -4,14 +4,14 @@
 //   npm run import:workbook -- <path to .xlsm> --user <username>            (dry run: report only)
 //   npm run import:workbook -- <path to .xlsm> --user <username> --apply    (saves)
 //
-// --user: whose stock the workbook is. Option: --section giveaways|office (default giveaways).
+// --user: whose stock the workbook is. Option: --section giveaways|office|batteries (default giveaways).
 //
 // Only into an empty section of that user. It uses MONGO_URI and MONGO_DB_NAME from backend/.env: always do
 // the dry run first.
 import mongoose from 'mongoose';
 import connectDB from '../src/config/db';
 import { mongoDbName } from '../src/config/env';
-import { isSection, SECTION_LABELS, stockName } from '../src/config/sections';
+import { isSection, SECTION_LABELS, SECTIONS, stockName } from '../src/config/sections';
 import User from '../src/models/User';
 import { importWorkbook, readWorkbookRows } from '../src/services/import.service';
 
@@ -25,7 +25,7 @@ async function main() {
   const ownerUser = arg('--user')?.toLowerCase();
   const section = arg('--section') ?? 'giveaways';
   const apply = process.argv.includes('--apply');
-  const usage = 'Usage: npm run import:workbook -- <file.xlsm> --user <username> [--section giveaways|office] [--apply]';
+  const usage = `Usage: npm run import:workbook -- <file.xlsm> --user <username> [--section ${SECTIONS.join('|')}] [--apply]`;
   if (!file || file.startsWith('--') || !ownerUser || ownerUser.startsWith('--')) throw new Error(usage);
   if (!isSection(section)) throw new Error(usage);
 

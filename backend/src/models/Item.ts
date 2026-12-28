@@ -16,11 +16,11 @@ const tidyUpper = (value: unknown) => tidy(value).toUpperCase();
 
 const itemSchema = new mongoose.Schema(
   {
-    // Whose stock it is (models/User.ts): each user has their own Giveaways and Office Supplies. Never changes.
+    // Whose stock it is (models/User.ts): each user has their own sections. Never changes.
     owner: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-    // Which of the owner's two sections it belongs to (config/sections.ts). Never changes.
+    // Which of the owner's sections it belongs to (config/sections.ts). Only scripts/move-section.ts changes it.
     section: { type: String, enum: SECTIONS, required: true },
-    // Permanent, human-readable ID such as GA-00001 or OS-00001. Set by services/ids.service.ts.
+    // Permanent, human-readable ID such as GA-00001 or OS-00001. Kept when the item changes section. Set by services/ids.service.ts.
     itemId: { type: String, required: true },
     // The item's name, e.g. "GY Totebag (125 years) Dark Blue" (ITEM CODE in the workbook).
     name: { type: String, required: true, maxlength: 120, set: tidy },

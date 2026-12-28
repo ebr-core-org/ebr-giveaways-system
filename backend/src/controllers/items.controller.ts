@@ -85,7 +85,7 @@ export async function itemFacets(req: Request, res: Response) {
   const inUse = { ...ACTIVE, ...scope };
   const [types, boxes] = await Promise.all([Item.distinct('typeDesign', inUse), Item.distinct('boxNo', inUse)]);
   const collator = new Intl.Collator('en', { numeric: true });
-  // The suggested giveaway kinds only in Giveaways; Office Supplies starts with its own as typed.
+  // The suggested giveaway kinds only in Giveaways; the other sections start with their own as typed.
   const suggested = scope.section === 'giveaways' ? Item.DEFAULT_TYPES : [];
   res.json({
     types: [...new Set([...suggested, ...types.filter(Boolean)])].sort(collator.compare),

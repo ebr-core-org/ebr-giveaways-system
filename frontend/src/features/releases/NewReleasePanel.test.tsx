@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
@@ -41,5 +41,15 @@ describe('NewReleasePanel', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Release' }))
     await vi.waitFor(() => expect(onSaved).toHaveBeenCalled())
     expect(sent).toMatchObject({ approvedBy: 'Sir EBR', lines: [{ item: '1', quantity: 1 }, { item: '2', quantity: 1 }] })
+  })
+
+  it('offers the reasons of the section that is open', () => {
+    render(
+      <SectionContext.Provider value={{ section: 'batteries', ownerId: 'e1', stockName: 'Service Batteries', owners: [], canEdit: true, setScope: vi.fn(), reloadOwners: vi.fn() }}>
+        <NewReleasePanel onClose={vi.fn()} onSaved={vi.fn()} />
+      </SectionContext.Provider>,
+    )
+    const reasons = within(screen.getByLabelText(/Reason/)).getAllByRole('option').map((o) => o.textContent)
+    expect(reasons).toEqual(['Pick a reason', 'Borrowed', 'Customer vehicle', 'Company vehicle', 'Replacement', 'Other'])
   })
 })

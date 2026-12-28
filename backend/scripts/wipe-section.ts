@@ -1,6 +1,7 @@
 // Clears one section's test data before the real import: the items, releases and stock entries of
 // one user, or of every user (--user all, which also covers data saved before stock had owners).
-// Item numbers restart (GA-00001 / OS-00001) once nobody has items left in the section, and
+// Item numbers restart (GA-00001 / OS-00001 / SB-00001) once no item has a number of that series
+// left, wherever it is now (scripts/move-section.ts), and
 // release numbers (REL-00001) once there are no releases at all: users share both series.
 // Accounts and the Activity log are kept.
 //
@@ -19,7 +20,7 @@ import Transaction from '../src/models/Transaction';
 import Release from '../src/models/Release';
 import User from '../src/models/User';
 import Counter from '../src/models/Counter';
-import { counterName } from '../src/services/ids.service';
+import { counterName, restartItemNumbers } from '../src/services/ids.service';
 
 function arg(name: string) {
   const i = process.argv.indexOf(name);
@@ -52,14 +53,15 @@ async function main() {
     return;
   }
 
+  let restarted = false;
   await mongoose.connection.transaction(async (session) => {
     await Transaction.deleteMany(filter, { session });
     await Release.deleteMany(filter, { session });
     await Item.deleteMany(filter, { session });
-    if (!(await Item.exists({ section }).session(session))) await Counter.deleteOne({ _id: counterName('item', section) }, { session });
+    restarted = await restartItemNumbers(section, session);
     if (!(await Release.exists({}).session(session))) await Counter.deleteOne({ _id: counterName('release') }, { session });
   });
-  const itemNumbers = (await Item.exists({ section })) ? 'continue (other users have items)' : 'restart at 1';
+  const itemNumbers = restarted ? 'restart at 1' : 'continue (other items still have numbers of this series)';
   const releaseNumbers = (await Release.exists({})) ? 'continue (there are other releases)' : 'restart at REL-00001';
   console.log(`Deleted. ${label} is empty; item numbers ${itemNumbers}, release numbers ${releaseNumbers}.`);
 }

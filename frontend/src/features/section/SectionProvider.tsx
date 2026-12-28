@@ -29,7 +29,7 @@ function save(key: string, value: string) {
 
 const NO_OWNERS: Owner[] = []
 
-// Whose stock the pages show, and which section: Giveaways or Office Supplies. Everyone can open
+// Whose stock the pages show, and which section (utils/sections.ts). Everyone can open
 // anyone's in the sidebar, in the sections that user keeps. Only its owner and the admin can change
 // it (the server enforces it too).
 export default function SectionProvider({ children }: { children: ReactNode }) {

@@ -4,7 +4,7 @@ import HttpError from '../utils/httpError';
 import { parseDay, today } from '../utils/parse';
 import { record } from '../services/audit.service';
 import { scopeOf } from '../middleware/auth';
-import { SECTION_LABELS } from '../config/sections';
+import { stockName } from '../config/sections';
 import {
   dayText,
   movementRows,
@@ -35,9 +35,9 @@ async function sendWorkbook(req: Request, res: Response, workbook: ExcelJS.Workb
 }
 
 const wantsExcel = (req: Request) => req.query.format === 'xlsx';
-// "Office Supplies (Maria Cruz)": whose stock a report covers.
-const stockLabel = (req: Request) => `${SECTION_LABELS[scopeOf(req).section]} (${req.owner!.name})`;
-// "Office_Supplies_Maria_Cruz": the start of a report's file name. Plain letters and digits only,
+// "Giveaways (Conference Room)": the stock a report covers.
+const stockLabel = (req: Request) => stockName(req.owner!, scopeOf(req).section);
+// "Giveaways_Conference_Room": the start of a report's file name. Plain letters and digits only,
 // because it goes in a response header.
 const filePrefix = (req: Request) =>
   stockLabel(req)

@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 import { describe, it, expect, beforeAll, afterAll, beforeEach, inject } from 'vitest';
 
 const require = createRequire(import.meta.url);
+const ExcelJS = require('exceljs') as typeof import('exceljs');
 const db = require('../helpers/db') as typeof import('../helpers/db');
 const { createUser, createItem } = require('../helpers/factories') as typeof import('../helpers/factories');
 const { as } = require('../helpers/api') as typeof import('../helpers/api');
@@ -187,6 +188,29 @@ describe('each user has their own stock', () => {
     expect(await names()).toEqual(['Cedav Caryl', 'Maria Cruz']);
     await createItem(await createUser({ role: 'admin', name: 'Was an encoder' }));
     expect(await names()).toEqual(['Cedav Caryl', 'Maria Cruz', 'Was an encoder']);
+  });
+
+  it('names stock by its place, and by its keeper when it has none', async () => {
+    const conference = await createUser({ userId: 'cedav', name: 'Conf Keeper' });
+    await createUser({ userId: 'ycaera', name: 'Office Keeper' });
+    const { owners } = (await as(maria).get('/api/owners')).body;
+    const namesOf = (name: string) => owners.find((o: { name: string }) => o.name === name).stockNames;
+    expect(namesOf('Conf Keeper').giveaways).toBe('Giveaways (Conference Room)');
+    expect(namesOf('Office Keeper')).toEqual({ giveaways: 'Giveaways (Office)', office: 'Office Supplies' });
+    expect(namesOf('Maria Cruz')).toEqual({ giveaways: 'Giveaways (Maria Cruz)', office: 'Office Supplies (Maria Cruz)' });
+
+    const xlsx = await as(admin, 'giveaways', conference)
+      .get('/api/reports/summary?asOf=2026-12-31&format=xlsx')
+      .buffer(true)
+      .parse((res, done) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (chunk: Buffer) => chunks.push(chunk));
+        res.on('end', () => done(null, Buffer.concat(chunks)));
+      });
+    expect(xlsx.headers['content-disposition']).toContain('"Giveaways_Conference_Room_Summary_2026-12-31.xlsx"');
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(xlsx.body);
+    expect(workbook.getWorksheet('Summary')!.getCell('A1').value).toBe('Giveaways (Conference Room) — ending balance as of 2026-12-31');
   });
 
   it('drops the old unique index that kept two users from having the same item', async () => {

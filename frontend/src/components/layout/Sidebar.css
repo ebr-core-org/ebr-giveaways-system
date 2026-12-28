@@ -63,7 +63,7 @@
   opacity: 1;
 }
 
-/* The cost center's name; for admins it sits in the button that opens the cost center card. */
+/* The stock's name, in the button that opens the card. Long ones take two lines. */
 .sidebar-branch-name {
   display: flex;
   align-items: center;
@@ -71,27 +71,8 @@
   padding-left: var(--space-2);
   overflow: hidden;
   font-weight: var(--weight-medium);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-/* The admin: whose stock, above the section's name. */
-.sidebar-branch-name.has-owner {
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
   line-height: 16px;
-}
-
-.sidebar-branch-name.has-owner > span {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.sidebar-branch-owner {
-  font-size: var(--text-xs);
-  color: var(--color-text-muted);
+  text-align: left;
 }
 
 /* Expanded: the name takes the full width, lined up with the links. */
@@ -191,7 +172,7 @@
   color: var(--color-text-muted);
 }
 
-/* The admin's card: a user's name above their two sections. */
+/* The card's note when there is nothing to open. */
 .cost-center-group {
   padding: var(--space-3) var(--space-3) var(--space-1);
   overflow: hidden;
@@ -207,10 +188,11 @@
   gap: var(--space-3);
   align-items: center;
   width: 100%;
-  height: 44px;
-  padding: 0 var(--space-3);
+  min-height: 44px;
+  padding: var(--space-1) var(--space-3);
   font: inherit;
   font-weight: var(--weight-medium);
+  line-height: 18px;
   color: var(--color-text);
   text-align: left;
   cursor: pointer;

@@ -6,7 +6,6 @@ import { getErrorMessage } from '../../api/client'
 import { saveDownload } from '../../api/download'
 import { formatDate, formatNumber, todayInputValue } from '../../utils/format'
 import { useSection } from '../section/useSection'
-import { sectionLabel } from '../../utils/sections'
 import type { ItemRef } from '../../api/types'
 
 interface SummaryRow {
@@ -43,7 +42,7 @@ const REPORTS: { kind: ReportKind; title: string; description: string; range: bo
 const monthStart = () => `${todayInputValue().slice(0, 8)}01`
 
 export default function ReportsPage() {
-  const { section } = useSection()
+  const { stockName } = useSection()
   const [kind, setKind] = useState<ReportKind>('summary')
   const [asOf, setAsOf] = useState(todayInputValue())
   const [from, setFrom] = useState(monthStart())
@@ -71,7 +70,7 @@ export default function ReportsPage() {
     setBusy('download')
     setError('')
     try {
-      saveDownload(await reports.download(kind, params), `${sectionLabel(section).replace(/\s+/g, '_')}_${kind}.xlsx`)
+      saveDownload(await reports.download(kind, params), `${stockName.replace(/[()]/g, '').replace(/\s+/g, '_')}_${kind}.xlsx`)
     } catch {
       setError('Could not download the report. Check the dates and try again.')
     } finally {

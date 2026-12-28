@@ -12,8 +12,11 @@ inventory system's.
 - **Every user keeps their own stock**, in Giveaways, Office Supplies or both. The admin picks which
   on the Users page (Giveaways only, unless changed); a section with records can't be taken away.
   Same screens and process, but each section has its own items, releases, stock entries and reports.
-- **Everyone can view everyone's stock** (and download its reports) from the picker in the sidebar,
-  but only its owner and the admin can change it. For others it says "View only". Two users can have the same item (each with their own quantity).
+- **Everyone can view everyone's stock** (and download its reports) from the picker in the sidebar.
+  It lists stock by its place, not its keeper: "Giveaways (Conference Room)", "Giveaways (Office)"
+  (`STOCK_NAMES` in `backend/src/config/sections.ts`; stock not listed there shows its keeper's name).
+  Only its owner and the admin can change it. For others it says "View only". Two users can have the
+  same item (each with their own quantity).
 - Item IDs are GA-00001 in Giveaways and OS-00001 in Office Supplies; release numbers are
   REL-00001. All users share these series, so a number only ever means one item or release.
 - **Items** have an item ID, a name, a type and a box / plastic number.

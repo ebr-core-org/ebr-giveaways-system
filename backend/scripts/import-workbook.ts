@@ -11,7 +11,7 @@
 import mongoose from 'mongoose';
 import connectDB from '../src/config/db';
 import { mongoDbName } from '../src/config/env';
-import { isSection, SECTION_LABELS } from '../src/config/sections';
+import { isSection, SECTION_LABELS, stockName } from '../src/config/sections';
 import User from '../src/models/User';
 import { importWorkbook, readWorkbookRows } from '../src/services/import.service';
 
@@ -37,7 +37,7 @@ async function main() {
   if (!owner.sections.includes(section)) throw new Error(`${owner.name} does not keep ${SECTION_LABELS[section]}. Turn it on for them on the Users page first.`);
   console.log(`Stock of ${owner.name} (${owner.userId})`);
 
-  const report = await importWorkbook({ rows, scope: { owner: owner._id, section }, ownerName: owner.name, apply });
+  const report = await importWorkbook({ rows, scope: { owner: owner._id, section }, stockName: stockName(owner, section), apply });
   console.log(`Workbook: ${report.items} items, ${report.stockIns} stock-in entries, ${report.releases} releases (${report.piecesOut} pcs out)`);
   for (const fix of report.fixes) console.log(`  fixed: ${fix}`);
   for (const problem of report.problems) console.log(`  PROBLEM: ${problem}`);

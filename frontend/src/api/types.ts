@@ -25,6 +25,8 @@ export interface Owner {
   name: string
   role: Role
   sections: Section[]
+  // What each section's stock is called, e.g. "Giveaways (Conference Room)" (backend/src/config/sections.ts).
+  stockNames: Record<Section, string>
   isActive: boolean
 }
 

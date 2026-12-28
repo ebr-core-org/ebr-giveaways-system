@@ -5,18 +5,14 @@ import ConfirmDialog from '../../components/ui/ConfirmDialog'
 import TextField from '../../components/ui/TextField'
 import { importWorkbook, type ImportReport } from '../../api/endpoints'
 import { getErrorMessage } from '../../api/client'
-import { useAuth } from '../auth/useAuth'
 import { useSection } from '../section/useSection'
-import { sectionLabel } from '../../utils/sections'
 import { formatNumber } from '../../utils/format'
 
 // The admin brings an old stock workbook (an Inventory sheet in the EBR_Inventory_Giveaways.xlsm
 // layout) into the user's section they have open. First a check that saves nothing, then the import.
 // Only into an empty section: test data is cleared outside the app (npm run wipe:section).
 export default function ImportPage() {
-  const { user } = useAuth()
-  const { section, ownerId, owners } = useSection()
-  const label = `${sectionLabel(section)} of ${owners.find((o) => o._id === ownerId)?.name ?? user!.name}`
+  const { stockName: label } = useSection()
   const [file, setFile] = useState<File | null>(null)
   const [report, setReport] = useState<ImportReport | null>(null)
   const [error, setError] = useState('')

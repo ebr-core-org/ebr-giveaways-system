@@ -14,7 +14,7 @@ const CHANGES = /Add item|Receive|Edit|Count|Archive item|Roll back|New release|
 
 function renderAt(url: string, canEdit: boolean) {
   render(
-    <SectionContext.Provider value={{ section: 'giveaways', ownerId: 'e1', otherOwner: null, owners: [], canEdit, setScope: vi.fn(), reloadOwners: vi.fn() }}>
+    <SectionContext.Provider value={{ section: 'giveaways', ownerId: 'e1', stockName: 'Giveaways', owners: [], canEdit, setScope: vi.fn(), reloadOwners: vi.fn() }}>
       <MemoryRouter initialEntries={[url]}>{url.startsWith('/items') ? <ItemsPage /> : <ReleasesPage />}</MemoryRouter>
     </SectionContext.Provider>,
   )

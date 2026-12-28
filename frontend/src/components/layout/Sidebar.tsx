@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboard
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../features/auth/useAuth'
 import { useSection } from '../../features/section/useSection'
-import { SECTIONS, sectionLabel } from '../../utils/sections'
+import { SECTIONS } from '../../utils/sections'
 import chevronIcon from '../../assets/icons/chevron-right-sm.svg'
 import checkIcon from '../../assets/icons/check.svg'
 import Icon from '../ui/Icon'
@@ -39,10 +39,8 @@ export default function Sidebar({ isOpen = false, onClose }: { isOpen?: boolean;
   const isAdmin = user!.role === 'admin'
   const links = LINKS.filter((link) => !link.adminOnly || isAdmin)
   const navRef = useRef<HTMLElement>(null)
-  const { section, ownerId, owners, setScope } = useSection()
-  const label = sectionLabel(section)
-  const ownerName = owners.find((o) => o._id === ownerId)?.name
-  const title = ownerName ? `${ownerName}: ${label}` : `Section: ${label}`
+  const { section, ownerId, stockName, owners, setScope } = useSection()
+  const title = `Stock: ${stockName}`
   const [isPickerOpen, setIsPickerOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const pickerId = useId()
@@ -73,7 +71,7 @@ export default function Sidebar({ isOpen = false, onClose }: { isOpen?: boolean;
       {isOpen && <div className="sidebar-backdrop" aria-hidden="true" onClick={onClose} />}
       {/* Stays expanded while the section card is open, so the card stays beside it. */}
       <nav id="app-nav" ref={navRef} className={`sidebar-panel ${isPickerOpen ? 'is-pinned' : ''}`} aria-label="Main">
-        {/* Collapsed: the section's initial. Expanded: its name and whose it is, in
+        {/* Collapsed: the section's initial. Expanded: the stock's name, in
             a button that opens the card to switch. */}
         <button
           ref={triggerRef}
@@ -87,12 +85,9 @@ export default function Sidebar({ isOpen = false, onClose }: { isOpen?: boolean;
           onClick={() => setIsPickerOpen((open) => !open)}
         >
           <span className="sidebar-branch-mark" aria-hidden="true">
-            {label.charAt(0)}
+            {stockName.charAt(0)}
           </span>
-          <span className={`sidebar-branch-control sidebar-branch-name ${ownerName ? 'has-owner' : ''}`}>
-            {ownerName && <span className="sidebar-branch-owner">{ownerName}</span>}
-            <span>{label}</span>
-          </span>
+          <span className="sidebar-branch-control sidebar-branch-name">{stockName}</span>
           <Icon src={chevronIcon} size={16} className="sidebar-branch-chevron" />
         </button>
         {links.map((link) => (
@@ -131,7 +126,7 @@ export default function Sidebar({ isOpen = false, onClose }: { isOpen?: boolean;
   )
 }
 
-// What can be opened, in a card beside the sidebar: every user, with the sections they keep. Arrow keys move between them, Escape closes it,
+// What can be opened, in a card beside the sidebar: every stock, by its name. Arrow keys move between them, Escape closes it,
 // and pressing outside it (except on its trigger) closes it too.
 interface SectionCardProps {
   id: string
@@ -182,12 +177,12 @@ function SectionCard({ id, section, ownerId, owners, triggerRef, onSelect, onClo
     items[next].focus()
   }
 
-  function options({ _id: optionOwner, sections }: Owner) {
+  function options({ _id: optionOwner, sections, stockNames, isActive }: Owner) {
     return SECTIONS.filter((s) => sections.includes(s.value)).map((s) => {
       const isCurrent = optionOwner === ownerId && s.value === section
       return (
         <button
-          key={s.value}
+          key={`${optionOwner}-${s.value}`}
           type="button"
           role="menuitemradio"
           aria-checked={isCurrent}
@@ -197,7 +192,10 @@ function SectionCard({ id, section, ownerId, owners, triggerRef, onSelect, onClo
           <span className="cost-center-option-mark" aria-hidden="true">
             {s.label.charAt(0)}
           </span>
-          <span className="cost-center-option-label">{s.label}</span>
+          <span className="cost-center-option-label">
+            {stockNames[s.value]}
+            {!isActive && ' (disabled)'}
+          </span>
           {isCurrent && <Icon src={checkIcon} tone="success" size={16} />}
         </button>
       )
@@ -208,22 +206,14 @@ function SectionCard({ id, section, ownerId, owners, triggerRef, onSelect, onClo
     <div id={id} ref={cardRef} className="cost-center-card" onKeyDown={handleKeyDown}>
       <div className="cost-center-card-header">
         <p id={titleId} className="cost-center-card-title">
-          Whose stock
+          Stock
         </p>
         <p className="cost-center-card-hint">
-          Pages show this user's items, releases and stock.
+          Pages show the items, releases and stock of the one you pick.
         </p>
       </div>
       <div role="menu" aria-labelledby={titleId}>
-        {owners.map((o) => (
-          <div key={o._id} role="group" aria-label={o.name}>
-            <p className="cost-center-group" aria-hidden="true">
-              {o.name}
-              {!o.isActive && ' (disabled)'}
-            </p>
-            {options(o)}
-          </div>
-        ))}
+        {owners.flatMap(options)}
         {owners.length === 0 && <p className="cost-center-group">No one keeps stock yet.</p>}
       </div>
     </div>

@@ -15,7 +15,7 @@ const PASSWORD_HASH = bcrypt.hashSync(PASSWORD, 4);
 
 let seq = 0;
 
-// A saved user (an encoder unless role says otherwise) who keeps both sections.
+// A saved user (an encoder unless role says otherwise) who keeps Giveaways and Office Supplies.
 export async function createUser(overrides: Record<string, unknown> = {}): Promise<TestUser> {
   seq += 1;
   return User.create({ userId: `user${seq}`, name: `Test User ${seq}`, passwordHash: PASSWORD_HASH, role: 'encoder', sections: ['giveaways', 'office'], ...overrides });

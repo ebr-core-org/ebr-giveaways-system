@@ -2,10 +2,11 @@ import mongoose from 'mongoose';
 import { SECTIONS, type Section } from '../config/sections';
 
 // Why items go out, per section. Keep in step with frontend/src/utils/releases.ts. 'Other' stays in
-// both: imported releases use it.
+// all of them: imported releases use it.
 const REASONS: Record<Section, readonly string[]> = {
   giveaways: ['Customer promo', 'Employee', 'Event', 'Management request', 'Other'],
   office: ['Office use', 'New employee', 'Replacement', 'Event', 'Other'],
+  batteries: ['Borrowed', 'Customer vehicle', 'Company vehicle', 'Replacement', 'Other'],
 };
 
 // released: the items went out; its lines are OUT entries. Approval is given in person before the

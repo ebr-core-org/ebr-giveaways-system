@@ -8,6 +8,7 @@ import { getErrorMessage } from '../../api/client'
 import type { Item } from '../../api/types'
 import { useSection } from '../section/useSection'
 import { todayInputValue } from '../../utils/format'
+import { itemPrefix } from '../../utils/sections'
 
 // Add an item (with optional opening stock), or edit one (item given).
 interface ItemFormPanelProps {
@@ -58,7 +59,7 @@ export default function ItemFormPanel({ item, types, boxes, onClose, onSaved }: 
   return (
     <SidePanel
       title={item ? 'Edit item' : 'Add item'}
-      subtitle={item ? item.itemId : `It gets an item ID such as ${section === 'office' ? 'OS' : 'GA'}-00012.`}
+      subtitle={item ? item.itemId : `It gets an item ID such as ${itemPrefix(section)}-00012.`}
       onClose={onClose}
       as="form"
       bodyProps={{ onSubmit: handleSubmit, noValidate: true }}

@@ -42,6 +42,15 @@ describe('each user has their own stock', () => {
     expect(idsOf(await as(cedav, 'nonsense').get('/api/items'))).toEqual([ga.body.item._id]);
   });
 
+  it('keeps Service Batteries apart from Office Supplies, with its own item numbers', async () => {
+    await User.updateOne({ _id: cedav._id }, { sections: ['office', 'batteries'] });
+    const pen = await as(cedav, 'office').post('/api/items', PEN);
+    const battery = await as(cedav, 'batteries').post('/api/items', { name: 'NS60 (2020-00001)', typeDesign: 'SERVICE BATTERY C/O ANA' });
+    expect(battery.body.item).toMatchObject({ itemId: 'SB-00001', section: 'batteries', owner: cedav.id });
+    expect(idsOf(await as(cedav, 'batteries').get('/api/items'))).toEqual([battery.body.item._id]);
+    expect(idsOf(await as(cedav, 'office').get('/api/items'))).toEqual([pen.body.item._id]);
+  });
+
   it('allows two users the same item, never with the same item number', async () => {
     expect((await as(cedav).post('/api/items', PEN)).body.item.itemId).toBe('GA-00001');
     const second = await as(maria).post('/api/items', PEN);
@@ -126,6 +135,7 @@ describe('each user has their own stock', () => {
   });
 
   it('has its own release reasons in each section', async () => {
+    await User.updateOne({ _id: cedav._id }, { sections: ['giveaways', 'office', 'batteries'] });
     const release = async (section: string, reason: string) => {
       const item = await createItem(cedav, { section });
       await as(cedav, section).post('/api/stock/receive', { date: '2026-12-01', lines: [{ item: item.id, quantity: 5 }] });
@@ -135,6 +145,9 @@ describe('each user has their own stock', () => {
     expect(await release('giveaways', 'Customer promo')).toBe(201);
     expect(await release('office', 'Customer promo')).toBe(400);
     expect(await release('giveaways', 'Office use')).toBe(400);
+    expect(await release('batteries', 'Borrowed')).toBe(201);
+    expect(await release('batteries', 'Office use')).toBe(400);
+    expect(await release('office', 'Borrowed')).toBe(400);
   });
 
   it("won't use an item from the user's other section", async () => {
@@ -196,8 +209,12 @@ describe('each user has their own stock', () => {
     const { owners } = (await as(maria).get('/api/owners')).body;
     const namesOf = (name: string) => owners.find((o: { name: string }) => o.name === name).stockNames;
     expect(namesOf('Conf Keeper').giveaways).toBe('Giveaways (Conference Room)');
-    expect(namesOf('Office Keeper')).toEqual({ giveaways: 'Giveaways (Office)', office: 'Office Supplies' });
-    expect(namesOf('Maria Cruz')).toEqual({ giveaways: 'Giveaways (Maria Cruz)', office: 'Office Supplies (Maria Cruz)' });
+    expect(namesOf('Office Keeper')).toEqual({ giveaways: 'Giveaways (Office)', office: 'Office Supplies', batteries: 'Service Batteries' });
+    expect(namesOf('Maria Cruz')).toEqual({
+      giveaways: 'Giveaways (Maria Cruz)',
+      office: 'Office Supplies (Maria Cruz)',
+      batteries: 'Service Batteries (Maria Cruz)',
+    });
 
     const xlsx = await as(admin, 'giveaways', conference)
       .get('/api/reports/summary?asOf=2026-12-31&format=xlsx')

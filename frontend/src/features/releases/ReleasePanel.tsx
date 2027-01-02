@@ -8,13 +8,16 @@ import { releases } from '../../api/endpoints'
 import { getErrorMessage } from '../../api/client'
 import { useQuery } from '../../hooks/useQuery'
 import { useSection } from '../section/useSection'
-import { formatDate, formatNumber } from '../../utils/format'
+import { formatDate, formatMomentDate, formatNumber } from '../../utils/format'
+import EditReleasePanel from './EditReleasePanel'
 
-// One release: what, to whom and why. One entered by mistake can be voided, with a reason
+// One release: what, to whom and why. Its details can be corrected; one with the wrong items,
+// quantities or date, or entered by mistake, can be voided, with a reason
 // (not in stock that is view only).
 export default function ReleasePanel({ id, onClose, onChanged }: { id: string; onClose: () => void; onChanged: () => void }) {
   const { canEdit } = useSection()
   const { data: release, error, setData } = useQuery(() => releases.get(id), [id])
+  const [isEditing, setIsEditing] = useState(false)
   const [isVoiding, setIsVoiding] = useState(false)
   const [note, setNote] = useState('')
   const [voidError, setVoidError] = useState('')
@@ -41,6 +44,20 @@ export default function ReleasePanel({ id, onClose, onChanged }: { id: string; o
     }
   }
 
+  if (release && isEditing) {
+    return (
+      <EditReleasePanel
+        release={release}
+        onClose={() => setIsEditing(false)}
+        onSaved={(saved) => {
+          setData(saved)
+          setIsEditing(false)
+          onChanged()
+        }}
+      />
+    )
+  }
+
   const total = release?.lines.reduce((sum, l) => sum + l.quantity, 0) ?? 0
 
   return (
@@ -51,9 +68,14 @@ export default function ReleasePanel({ id, onClose, onChanged }: { id: string; o
       footer={
         canEdit &&
         release?.status === 'released' && (
-          <Button variant="ghost" onClick={() => setIsVoiding(true)}>
-            Void release
-          </Button>
+          <>
+            <Button variant="ghost" onClick={() => setIsVoiding(true)}>
+              Void release
+            </Button>
+            <Button variant="secondary" onClick={() => setIsEditing(true)}>
+              Edit details
+            </Button>
+          </>
         )
       }
     >
@@ -86,13 +108,21 @@ export default function ReleasePanel({ id, onClose, onChanged }: { id: string; o
             <dd>{formatDate(release.date)}</dd>
             <dt>Recorded by</dt>
             <dd>
-              {release.createdBy?.name} on {formatDate(release.createdAt)}
+              {release.createdBy?.name} on {formatMomentDate(release.createdAt)}
             </dd>
+            {release.editedBy && (
+              <>
+                <dt>Last edited by</dt>
+                <dd>
+                  {release.editedBy.name} on {formatMomentDate(release.editedAt)}
+                </dd>
+              </>
+            )}
             {release.voidedBy && (
               <>
                 <dt>Voided by</dt>
                 <dd>
-                  {release.voidedBy.name} on {formatDate(release.voidedAt)}
+                  {release.voidedBy.name} on {formatMomentDate(release.voidedAt)}
                 </dd>
               </>
             )}

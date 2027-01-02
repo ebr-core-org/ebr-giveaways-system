@@ -9,7 +9,7 @@ import { getErrorMessage } from '../../api/client'
 import type { Entry } from '../../api/types'
 import { useQuery } from '../../hooks/useQuery'
 import { useSection } from '../section/useSection'
-import { formatDate, formatNumber } from '../../utils/format'
+import { formatDate, formatMomentDate, formatNumber } from '../../utils/format'
 import { entryDetails } from '../../utils/entries'
 import ItemFormPanel from './ItemFormPanel'
 import CountPanel from '../stock/CountPanel'
@@ -79,7 +79,7 @@ export default function ItemPanel({ id, onClose, onChanged }: { id: string; onCl
       {actionError && !rollback && <p className="alert">{actionError}</p>}
       {item && data && (
         <>
-          {item.archivedAt && <p className="alert">Archived on {formatDate(item.archivedAt)}. It's hidden from lists and takes no new entries.</p>}
+          {item.archivedAt && <p className="alert">Archived on {formatMomentDate(item.archivedAt)}. It's hidden from lists and takes no new entries.</p>}
           <dl className="details">
             <dt>On hand</dt>
             <dd>

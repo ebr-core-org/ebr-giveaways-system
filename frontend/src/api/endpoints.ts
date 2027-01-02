@@ -70,11 +70,15 @@ export interface ReleaseInput {
   lines: LineInput[]
 }
 
+// What can be corrected on a saved release.
+export type ReleaseDetails = Omit<ReleaseInput, 'date' | 'lines'>
+
 export const releases = {
   list: (query: { status?: string[]; search?: string; from?: string; to?: string; mine?: '1' | ''; page?: number; limit?: number }) =>
     api.get<{ releases: Release[]; page: number; total: number; totalPages: number }>('/releases', { params: cleanParams(query) }).then((r) => r.data),
   get: (id: string) => api.get<{ release: Release }>(`/releases/${id}`).then((r) => r.data.release),
   create: (body: ReleaseInput) => api.post<{ release: Release }>('/releases', body).then((r) => r.data.release),
+  update: (id: string, body: Partial<ReleaseDetails>) => api.patch<{ release: Release }>(`/releases/${id}`, body).then((r) => r.data.release),
   void: (id: string, note: string) => api.post<{ release: Release }>(`/releases/${id}/void`, { note }).then((r) => r.data.release),
 }
 

@@ -31,7 +31,10 @@ inventory system's.
 - Stock received can carry its BRR no., and a release its DR/OR no.; both are optional.
 - **Releases** record who got the items, the DR/OR no., who requested it, who approved it and why.
   The items leave stock at once. There is no approval step in the system: the user asks in person
-  first, then types the approver's name (required). A wrong release can be voided (with a reason), which puts the stock back.
+  first, then types the approver's name (required). Its details (recipient, DR/OR no., requested by,
+  approved by, reason, notes) can be edited at any time; the release shows who last edited it, and the
+  Activity log keeps the old and new values. Wrong items, quantities or date: void the release (with a
+  reason), which puts the stock back, and record it again. A voided release can't be edited.
 - Each section has its own release reasons (`backend/src/models/Release.ts` and
   `frontend/src/utils/releases.ts`).
 - Nothing can take an item below 0 on any day.

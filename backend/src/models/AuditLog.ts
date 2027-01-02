@@ -18,6 +18,7 @@ const ACTIONS = [
   'stock.count',
   'stock.rollback',
   'release.create',
+  'release.update',
   'release.void',
   'report.export',
   'import.workbook',

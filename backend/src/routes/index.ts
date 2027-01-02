@@ -7,6 +7,7 @@ import {
   createRelease,
   listReleases,
   getRelease,
+  updateRelease,
   voidRelease,
 } from '../controllers/releases.controller';
 import { summary, movement, released } from '../controllers/reports.controller';
@@ -52,6 +53,7 @@ api.delete('/stock/:id', requireAuth, changeStock, rollbackEntry);
 api.get('/releases', requireAuth, viewStock, listReleases);
 api.post('/releases', requireAuth, changeStock, createRelease);
 api.get('/releases/:id', requireAuth, viewStock, getRelease);
+api.patch('/releases/:id', requireAuth, changeStock, updateRelease);
 api.post('/releases/:id/void', requireAuth, changeStock, voidRelease);
 
 api.get('/reports/summary', requireAuth, viewStock, summary);

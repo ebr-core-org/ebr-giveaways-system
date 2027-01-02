@@ -94,6 +94,8 @@ export interface Release {
   date: string
   createdBy: UserRef
   createdAt: string
+  editedBy?: UserRef | null
+  editedAt?: string | null
   voidedBy?: UserRef | null
   voidedAt?: string | null
   voidNote: string

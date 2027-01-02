@@ -58,6 +58,9 @@ const releaseSchema = new mongoose.Schema(
     date: { type: Date, required: true },
 
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    // The last time its details were corrected, and by whom. Every edit is in the activity log.
+    editedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    editedAt: Date,
     // Void: who took it back, when and why.
     voidedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     voidedAt: Date,

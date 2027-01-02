@@ -77,6 +77,53 @@ describe('releases', () => {
     expect((await as(encoder).post(`/api/releases/${id}/void`, { note: 'Again' })).status).toBe(409);
   });
 
+  it('corrects the details of a release without moving stock, and logs the old and new values', async () => {
+    const item = await stocked(encoder, 5);
+    const id = (await as(encoder).post('/api/releases', request(item, 2))).body.release._id;
+    const res = await as(encoder).patch(`/api/releases/${id}`, { recipient: ' Laila Tutor ', approvedBy: 'Sir Ryan', reason: 'Event', notes: 'For the booth' });
+    expect(res.status).toBe(200);
+    expect(res.body.release).toMatchObject({ recipient: 'Laila Tutor', approvedBy: 'Sir Ryan', reason: 'Event', notes: 'For the booth', refNo: 'DR#53222', editedBy: { name: encoder.name } });
+    expect(res.body.release.editedAt).toBeTruthy();
+    expect(await Transaction.findOne({ type: 'OUT' }).lean()).toMatchObject({ quantity: 2, endingBalance: 3, notes: 'For the booth' });
+    expect(await stockOf(item.id)).toBe(3);
+    const log = await AuditLog.find({ action: 'release.update' }).lean();
+    expect(log).toHaveLength(1);
+    expect(log[0].changes).toEqual({
+      recipient: { from: "Ma'am Manel", to: 'Laila Tutor' },
+      approvedBy: { from: 'Sir EBR', to: 'Sir Ryan' },
+      reason: { from: 'Customer promo', to: 'Event' },
+      notes: { from: '', to: 'For the booth' },
+    });
+
+    // Saving the same values again is not an edit.
+    expect((await as(encoder).patch(`/api/releases/${id}`, { recipient: 'Laila Tutor' })).status).toBe(200);
+    expect(await AuditLog.countDocuments({ action: 'release.update' })).toBe(1);
+  });
+
+  it('refuses edits that empty a required detail, touch the stock, or are to a voided release', async () => {
+    const item = await stocked(encoder, 5);
+    const id = (await as(encoder).post('/api/releases', request(item, 2))).body.release._id;
+    const edit = async (body: object) => (await as(encoder).patch(`/api/releases/${id}`, body)).status;
+    expect(await edit({ recipient: ' ' })).toBe(400);
+    expect(await edit({ approvedBy: '' })).toBe(400);
+    expect(await edit({ reason: 'Because' })).toBe(400);
+    expect(await edit({ date: '2026-12-16' })).toBe(400);
+    expect(await edit({ lines: [{ item: item.id, quantity: 1 }] })).toBe(400);
+    await as(encoder).post(`/api/releases/${id}/void`, { note: 'Wrong item' });
+    expect(await edit({ recipient: 'Ana' })).toBe(409);
+    expect((await Release.findById(id).lean())!.recipient).toBe("Ma'am Manel");
+    expect(await AuditLog.countDocuments({ action: 'release.update' })).toBe(0);
+  });
+
+  it('lets an imported release without an approver, or with a reason from another section, be edited', async () => {
+    const item = await stocked(encoder, 5);
+    const id = (await as(encoder).post('/api/releases', request(item, 2))).body.release._id;
+    await Release.updateOne({ _id: id }, { approvedBy: '', reason: 'Office use' });
+    const res = await as(encoder).patch(`/api/releases/${id}`, { recipient: 'Ana', approvedBy: '', reason: 'Office use' });
+    expect(res.status).toBe(200);
+    expect(res.body.release).toMatchObject({ recipient: 'Ana', approvedBy: '', reason: 'Office use' });
+  });
+
   it('adds up the same item on two lines', async () => {
     const item = await stocked(encoder, 5);
     const res = await as(encoder).post('/api/releases', { ...request(item, 1), lines: [{ item: item.id, quantity: 1 }, { item: item.id, quantity: 2 }] });

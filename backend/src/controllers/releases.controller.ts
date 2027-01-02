@@ -6,12 +6,15 @@ import HttpError from '../utils/httpError';
 import { allWordsFilter, parseDay, parseObjectId, parsePage, parsePastDay, parseWholeNumber, today } from '../utils/parse';
 import { inTransaction } from '../utils/db';
 import { nextId } from '../services/ids.service';
-import { record, releaseTarget } from '../services/audit.service';
+import { diff, record, releaseTarget } from '../services/audit.service';
 import { settleItems } from '../services/stock.service';
 import { activeItems } from './stock.controller';
 import { scopeOf } from '../middleware/auth';
 
 const { REASONS, STATUSES, LINE_LIMIT } = Release;
+// What can be corrected after saving, with its longest length. The items, quantities and date are
+// stock movements, so a mistake there means voiding the release and recording it again.
+const EDITABLE = { recipient: 120, refNo: 40, requestedBy: 80, approvedBy: 80, reason: 40, notes: 300 };
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 type ReleaseDoc = InstanceType<typeof Release>;
@@ -34,12 +37,13 @@ function parseLines(value: unknown) {
 
 const itemIdsOf = (release: { lines: { item: unknown }[] }) => release.lines.map((l) => String(l.item));
 
-// The release with what the screens show: its items and who recorded and voided it.
+// The release with what the screens show: its items and who recorded, edited and voided it.
 function populated(id: unknown, session?: mongoose.ClientSession) {
   return Release.findById(id)
     .session(session ?? null)
     .populate('lines.item', 'itemId name typeDesign boxNo balance')
     .populate('createdBy', 'name userId')
+    .populate('editedBy', 'name userId')
     .populate('voidedBy', 'name userId');
 }
 
@@ -156,6 +160,40 @@ export async function listReleases(req: Request, res: Response) {
 export async function getRelease(req: Request, res: Response) {
   const { _id } = await ownRelease(req, parseObjectId(req.params.id, 'Release'));
   res.json({ release: await populated(_id) });
+}
+
+// PATCH /api/releases/:id { recipient, refNo, requestedBy, approvedBy, reason, notes } — corrects the
+// details of a release; fields left out stay as they are. No stock moves.
+export async function updateRelease(req: Request, res: Response) {
+  const id = parseObjectId(req.params.id, 'Release');
+  const body = req.body ?? {};
+  if (['lines', 'date'].some((field) => field in body)) {
+    throw new HttpError(400, 'Items, quantities and the date cannot be edited. Void the release and record it again.');
+  }
+  const fields: Record<string, string> = {};
+  for (const [field, max] of Object.entries(EDITABLE)) {
+    if (field in body) fields[field] = text(body[field], max);
+  }
+
+  await inTransaction(async (session) => {
+    const release = await ownRelease(req, id, session);
+    if (release.status !== 'released') throw new HttpError(409, 'A voided release cannot be edited');
+    const before = release.toObject() as unknown as Record<string, unknown>;
+    const changes = diff(before, { ...before, ...fields }, Object.keys(EDITABLE));
+    if (!changes) return;
+    // Only what changed is checked: imported releases have no approver, and may stay that way.
+    if (changes.recipient && !fields.recipient) throw new HttpError(400, 'Enter who receives the items');
+    if (changes.approvedBy && !fields.approvedBy) throw new HttpError(400, 'Enter who approved the release');
+    const reasons = REASONS[scopeOf(req).section];
+    if (changes.reason && !reasons.includes(fields.reason)) throw new HttpError(400, `Pick a reason: ${reasons.join(', ')}`);
+
+    release.set({ ...fields, editedBy: req.user!._id, editedAt: new Date() });
+    await release.save({ session });
+    // Its OUT entries carry a copy of the notes. Balances don't change, so there is nothing to settle.
+    if (changes.notes) await Transaction.updateMany({ release: release._id }, { notes: release.notes }, { session });
+    await record(req, { action: 'release.update', target: releaseTarget(release), changes }, session);
+  });
+  res.json({ release: await populated(id) });
 }
 
 // POST /api/releases/:id/void { note } — takes back a release entered by mistake:

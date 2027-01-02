@@ -24,6 +24,7 @@ const ACTION_LABELS: Record<string, string> = {
   'stock.count': 'Counted stock',
   'stock.rollback': 'Rolled back entry',
   'release.create': 'Released items',
+  'release.update': 'Edited release',
   'release.void': 'Voided release',
   'report.export': 'Downloaded report',
   'import.workbook': 'Imported workbook',

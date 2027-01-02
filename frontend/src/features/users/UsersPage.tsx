@@ -11,7 +11,7 @@ import { useAuth } from '../auth/useAuth'
 import { ROLE_LABELS } from '../../utils/roles'
 import { DEFAULT_SECTIONS, SECTIONS, sectionLabel } from '../../utils/sections'
 import { useSection } from '../section/useSection'
-import { formatDate, isLockedNow } from '../../utils/format'
+import { formatMomentDate, isLockedNow } from '../../utils/format'
 
 const ROLE_OPTIONS = Object.entries(ROLE_LABELS).map(([value, label]) => ({ value, label }))
 const MIN_PASSWORD = 8
@@ -60,7 +60,7 @@ export default function UsersPage() {
                   <td>{ROLE_LABELS[u.role] ?? u.role}</td>
                   <td>{u.role === 'encoder' ? u.sections.map(sectionLabel).join(', ') : '—'}</td>
                   <td>{!u.isActive ? <span className="text-danger">Disabled</span> : isLockedNow(u.lockedUntil) ? <span className="text-warning">Locked out</span> : 'Active'}</td>
-                  <td className="muted">{u.lastLoginAt ? formatDate(u.lastLoginAt) : 'Never'}</td>
+                  <td className="muted">{u.lastLoginAt ? formatMomentDate(u.lastLoginAt) : 'Never'}</td>
                 </tr>
               ))}
             </tbody>

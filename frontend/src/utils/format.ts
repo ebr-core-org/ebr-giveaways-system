@@ -12,6 +12,13 @@ export function formatDate(value: string | number | Date | null | undefined): st
   return value ? dateFormat.format(new Date(value)) : '—'
 }
 
+// The day something was recorded (createdAt, editedAt…), in the user's time zone. Unlike formatDate's
+// calendar days these are moments: in UTC, one before 8 AM in Manila would show the day before.
+const momentDateFormat = new Intl.DateTimeFormat('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' })
+export function formatMomentDate(value: string | number | Date | null | undefined): string {
+  return value ? momentDateFormat.format(new Date(value)) : '—'
+}
+
 // A time today, in the user's time zone: "3:42 PM".
 const timeFormat = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' })
 export function formatTime(value: string | number | Date): string {

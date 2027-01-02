@@ -50,10 +50,61 @@ describe('ReleasePanel', () => {
     expect(screen.queryByRole('button', { name: 'Void release' })).not.toBeInTheDocument()
   })
 
+  it('corrects the details, then shows them with who edited', async () => {
+    const onChanged = vi.fn()
+    let sent: unknown
+    server.use(
+      http.get('/api/releases/r1', () => HttpResponse.json({ release: released })),
+      http.patch('/api/releases/r1', async ({ request }) => {
+        sent = await request.json()
+        return HttpResponse.json({ release: { ...released, recipient: 'Laila Tutor', editedBy: { _id: 'e1', name: 'Cedav' }, editedAt: '2026-12-16T03:00:00.000Z' } })
+      }),
+    )
+    renderPanel({ onChanged })
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit details' }))
+    const recipient = screen.getByLabelText(/Recipient/)
+    await userEvent.clear(recipient)
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(await screen.findByText('Enter who receives the items')).toBeInTheDocument()
+    expect(sent).toBeUndefined()
+
+    await userEvent.type(recipient, 'Laila Tutor')
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(await screen.findByText(/Cedav on/)).toBeInTheDocument()
+    // Only the changed field, so someone else's correction to another one stays.
+    expect(sent).toEqual({ recipient: 'Laila Tutor' })
+    expect(onChanged).toHaveBeenCalled()
+  })
+
+  it('keeps the edit form open while it saves', async () => {
+    let finish = () => {}
+    const saving = new Promise<void>((resolve) => (finish = resolve))
+    server.use(
+      http.get('/api/releases/r1', () => HttpResponse.json({ release: released })),
+      http.patch('/api/releases/r1', async () => {
+        await saving
+        return HttpResponse.json({ release: { ...released, notes: 'For the booth' } })
+      }),
+    )
+    renderPanel({})
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit details' }))
+    await userEvent.type(screen.getByLabelText(/Notes/), 'For the booth')
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+    await userEvent.keyboard('{Escape}')
+    await userEvent.click(screen.getByRole('button', { name: 'Close panel' }))
+    expect(screen.getByLabelText(/Notes/)).toBeInTheDocument()
+
+    finish()
+    expect(await screen.findByRole('button', { name: 'Edit details' })).toBeInTheDocument()
+    expect(screen.getByText('For the booth')).toBeInTheDocument()
+  })
+
   it("only shows the release in someone else's stock", async () => {
     server.use(http.get('/api/releases/r1', () => HttpResponse.json({ release: released })))
     renderPanel({ canEdit: false })
     expect(await screen.findByText('GY Cap Blue')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Edit details' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Void release' })).not.toBeInTheDocument()
   })
 })

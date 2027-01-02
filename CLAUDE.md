@@ -32,7 +32,7 @@ CI runs all of the above on PRs to `main`. The opt-in pre-push hook (`git config
 
 ## Database safety
 
-`backend/.env` may point at the live production database, and its database name is the same as the local default (`ebr_giveaways`). `npm run dev` and everything in `backend/scripts/` use it, and starting the server also runs the startup migrations in `server.ts`. Check where `MONGO_URI` points before running either. The import, wipe and stock-alert scripts are dry runs without `--apply`; `seed:admin` has no dry run.
+`backend/.env` may point at the live production database, and its database name is the same as the local default (`ebr_giveaways`). `npm run dev` and everything in `backend/scripts/` use it, and starting the server also runs the startup migrations in `server.ts`. Check where `MONGO_URI` points before running either. The import, wipe, move-section and stock-alert scripts are dry runs without `--apply`; `seed:admin` has no dry run.
 
 Tests are isolated: `test/setup/env.ts` overrides every env variable before app code loads, and `test/helpers/db.ts` refuses non-local hosts. A new variable in `src/config/env.ts` needs a value in `test/setup/env.ts` too.
 
@@ -42,12 +42,13 @@ MongoDB must be a replica set, because saves use transactions.
 
 ### Scope: owner + section
 
-All stock data belongs to one user (`owner`) and one `section` (`giveaways` or `office`). This runs through the whole app:
+All stock data belongs to one user (`owner`) and one `section` (`giveaways`, `office` or `batteries`). This runs through the whole app:
 
 - The sidebar's choice lives in `SectionProvider`, which passes it to `api/client.ts`; an interceptor sends it on every request as the `X-Owner` and `X-Section` headers. `AppLayout` remounts the page when it changes.
 - `requireAuth` (`middleware/auth.ts`) turns the headers into `req.owner` and `req.section`. `req.user` is who is signed in; `req.owner` is whose stock it is. They differ when viewing someone else's stock or when the admin helps.
 - Routes add `viewStock` (anyone signed in) or `changeStock` (the owner or an admin). All routes are in `routes/index.ts`.
 - Controllers spread `scopeOf(req)` into every query and every new Item, Release and Transaction. Leaving it out leaks or misfiles another user's stock. Records outside the scope are a 404.
+- Show stock by its place, not its keeper: `stockName()` in `config/sections.ts`, sent to the frontend by `GET /api/owners`.
 - In the UI, hide editing with `canEdit` from `useSection()`; the server enforces it regardless.
 
 ### Stock ledger
@@ -56,7 +57,7 @@ All stock data belongs to one user (`owner`) and one `section` (`giveaways` or `
 
 Every stock change follows the same pattern (see `controllers/releases.controller.ts`):
 
-1. Validate with `utils/parse.ts`, and reserve numbers with `nextId` *outside* the transaction (inside, concurrent saves would conflict on the counter). Gaps in the numbers are therefore normal. The workbook import deliberately reserves inside, so a dry run gives the numbers back. Each series (`GA-`, `OS-`, `REL-`) is shared by all users.
+1. Validate with `utils/parse.ts`, and reserve numbers with `nextId` *outside* the transaction (inside, concurrent saves would conflict on the counter). Gaps in the numbers are therefore normal. The workbook import deliberately reserves inside, so a dry run gives the numbers back. Each series (`GA-`, `OS-`, `SB-`, `REL-`) is shared by all users. An item keeps its ID when `move:section` moves it, so never work out the section from the prefix.
 2. In `inTransaction`, write the records, passing `session` to every query.
 3. Call `settleItems(itemIds, session)`. It recalculates the whole ledger and throws a 409, undoing everything, if an item would go below 0 on any day, past days included. (The import calls `recalculateItem` itself, to report every problem instead of stopping at the first.)
 4. Call `record(req, …, session)` for the activity log. New actions go in `ACTIONS` in `models/AuditLog.ts`; the log is append-only.

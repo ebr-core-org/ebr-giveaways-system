@@ -9,13 +9,21 @@ inventory system's.
 
 ## How it works
 
-- **Every user keeps their own stock**, in Giveaways, Office Supplies or both. The admin picks which
-  on the Users page (Giveaways only, unless changed); a section with records can't be taken away.
+- **Every user keeps their own stock**, in Giveaways, Office Supplies, Service Batteries or several of
+  them. The admin picks which on the Users page (Giveaways only, unless changed); a section with
+  records can't be taken away.
   Same screens and process, but each section has its own items, releases, stock entries and reports.
-- **Everyone can view everyone's stock** (and download its reports) from the picker in the sidebar,
-  but only its owner and the admin can change it. For others it says "View only". Two users can have the same item (each with their own quantity).
-- Item IDs are GA-00001 in Giveaways and OS-00001 in Office Supplies; release numbers are
-  REL-00001. All users share these series, so a number only ever means one item or release.
+- **Everyone can view everyone's stock** (and download its reports) from the picker in the sidebar.
+  It lists stock by its place, not its keeper: "Giveaways (Conference Room)", "Giveaways (Office)"
+  (`STOCK_NAMES` in `backend/src/config/sections.ts`; stock not listed there shows its keeper's name).
+  Only its owner and the admin can change it. For others it says "View only". Two users can have the
+  same item (each with their own quantity).
+- Item IDs are GA-00001 in Giveaways, OS-00001 in Office Supplies and SB-00001 in Service Batteries;
+  release numbers are REL-00001. All users share these series, so a number only ever means one item or
+  release. An item keeps its ID when it moves to another section: the first service batteries came
+  from Office Supplies, so they are OS-00032 to OS-00057.
+- **Service batteries** are lent out and come back: one item per battery, with its serial number in the
+  name. Lending one is a release; when it's back, record it with Receive stock ("Returned by …").
 - **Items** have an item ID, a name, a type and a box / plastic number.
 - **Stock** is a ledger: *received* (IN), *released* (OUT) and *counts* (a physical count sets the
   balance). Balances are always recalculated from the whole ledger, so a back-dated or rolled-back
@@ -86,24 +94,38 @@ npm run import:workbook -- /path/to/workbook.xlsm --user <username> --section of
 
 ```bash
 cd backend
-npm run set:stock-alert               # dry run: alert at 2, every user, both sections
+npm run set:stock-alert               # dry run: alert at 2, every user, every section
 npm run set:stock-alert -- --apply    # save
 ```
 
-Options: `--alert <number>`, `--user <username>`, `--section giveaways|office`. It replaces alerts
+Options: `--alert <number>`, `--user <username>`, `--section giveaways|office|batteries`. It replaces alerts
 already set to another number; the dry run lists those. Check the database name it prints first.
+
+### Move items to another section
+
+For items saved in the wrong section, e.g. service batteries among the office supplies. It moves the
+user's items whose type starts with `--type`, with their stock entries and releases, and gives the user
+the new section if they don't keep it yet. IDs, dates and balances stay the same.
+
+```bash
+cd backend
+npm run move:section -- --user <username> --from office --to batteries --type "SERVICE BATTERY"           # dry run: lists them
+npm run move:section -- --user <username> --from office --to batteries --type "SERVICE BATTERY" --apply   # save
+```
+
+It refuses to split a release that also has items that stay. To undo a move, swap `--from` and `--to`.
 
 ### Clear test data before the real import
 
 The app has no wipe button on purpose. Clear a section from the command line (dry run first, and
 check the database name it prints), for one user or for everyone (`--user all`). It deletes the
-section's items, releases and stock entries, and restarts the numbers once nobody has any left;
+section's items, releases and stock entries, and restarts the numbers once none are in use;
 accounts and the Activity log stay.
 
 ```bash
 cd backend
 npm run wipe:section -- --section giveaways --user all            # dry run: counts only
-npm run wipe:section -- --section giveaways --user all --apply    # delete (no undo); then the same for office
+npm run wipe:section -- --section giveaways --user all --apply    # delete (no undo); then the same for the other sections
 ```
 
 Workbooks are git-ignored: they hold real names.

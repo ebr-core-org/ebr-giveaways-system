@@ -13,7 +13,7 @@ import HttpError from '../utils/httpError';
 import { counterName, formatId, type Series } from './ids.service';
 import { recalculateItem } from './stock.service';
 import { planImport, type WorkbookRow } from './workbook';
-import { SECTION_LABELS, type Section } from '../config/sections';
+import type { Section } from '../config/sections';
 import type { Scope } from '../middleware/auth';
 
 const IMPORT_NOTE = 'Imported from the old workbook';
@@ -72,10 +72,10 @@ export interface ImportReport {
 
 interface ImportOptions {
   rows: WorkbookRow[];
-  // Whose stock and which section it goes into, and their name for messages. Everything is
+  // Whose stock and which section it goes into, and what that stock is called, for messages. Everything is
   // recorded as entered by them; the Activity log has who ran the import.
   scope: Scope;
-  ownerName: string;
+  stockName: string;
   // false: check everything inside a transaction, then undo it (the preview).
   apply: boolean;
 }
@@ -97,10 +97,10 @@ const range = (ids: string[]) => (ids.length ? { first: ids[0], last: ids.at(-1)
 
 // Only into a user's section with no items and no releases yet: clear test data first
 // (scripts/wipe-section.ts).
-export async function importWorkbook({ rows, scope, ownerName, apply }: ImportOptions): Promise<ImportReport> {
+export async function importWorkbook({ rows, scope, stockName, apply }: ImportOptions): Promise<ImportReport> {
   const { section } = scope;
   if ((await Item.exists({ ...scope })) || (await Release.exists({ ...scope }))) {
-    throw new HttpError(409, `${SECTION_LABELS[section]} of ${ownerName} already has items or releases. The import only goes into an empty section.`);
+    throw new HttpError(409, `${stockName} already has items or releases. The import only goes into an empty section.`);
   }
 
   const plan = planImport(rows);

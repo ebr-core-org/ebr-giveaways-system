@@ -100,7 +100,7 @@ export async function releasedRows(scope: Scope, from: Date, to: Date) {
   );
 }
 
-// The Excel versions. label: whose stock it is, for the title, e.g. "Giveaways (Maria Cruz)".
+// The Excel versions. label: the stock's name, for the title, e.g. "Giveaways (Conference Room)".
 // One sheet with a bold header row, frozen, with filters.
 function sheet(workbook: ExcelJS.Workbook, name: string, title: string, columns: Partial<ExcelJS.Column>[], rows: Record<string, unknown>[]) {
   const ws = workbook.addWorksheet(name);

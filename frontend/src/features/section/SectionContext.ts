@@ -6,8 +6,8 @@ export interface SectionValue {
   section: Section
   // Whose stock the pages show: the user's own, or the one they picked.
   ownerId: string
-  // That user, when it isn't the signed-in user themselves.
-  otherOwner: Owner | null
+  // What the open stock is called, e.g. "Giveaways (Conference Room)".
+  stockName: string
   // Whose stock can be opened, and which sections each keeps.
   owners: Owner[]
   // False in someone else's stock, which is view only, except for the admin.

@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 import { describe, it, expect, beforeAll, afterAll, beforeEach, inject } from 'vitest';
 
 const require = createRequire(import.meta.url);
+const ExcelJS = require('exceljs') as typeof import('exceljs');
 const db = require('../helpers/db') as typeof import('../helpers/db');
 const { createUser, createItem } = require('../helpers/factories') as typeof import('../helpers/factories');
 const { as } = require('../helpers/api') as typeof import('../helpers/api');
@@ -39,6 +40,15 @@ describe('each user has their own stock', () => {
     expect(idsOf(await as(cedav, 'office').get('/api/items'))).toEqual([os.body.item._id]);
     // Without a section (or an unknown one): the first they keep.
     expect(idsOf(await as(cedav, 'nonsense').get('/api/items'))).toEqual([ga.body.item._id]);
+  });
+
+  it('keeps Service Batteries apart from Office Supplies, with its own item numbers', async () => {
+    await User.updateOne({ _id: cedav._id }, { sections: ['office', 'batteries'] });
+    const pen = await as(cedav, 'office').post('/api/items', PEN);
+    const battery = await as(cedav, 'batteries').post('/api/items', { name: 'NS60 (2020-00001)', typeDesign: 'SERVICE BATTERY C/O ANA' });
+    expect(battery.body.item).toMatchObject({ itemId: 'SB-00001', section: 'batteries', owner: cedav.id });
+    expect(idsOf(await as(cedav, 'batteries').get('/api/items'))).toEqual([battery.body.item._id]);
+    expect(idsOf(await as(cedav, 'office').get('/api/items'))).toEqual([pen.body.item._id]);
   });
 
   it('allows two users the same item, never with the same item number', async () => {
@@ -125,6 +135,7 @@ describe('each user has their own stock', () => {
   });
 
   it('has its own release reasons in each section', async () => {
+    await User.updateOne({ _id: cedav._id }, { sections: ['giveaways', 'office', 'batteries'] });
     const release = async (section: string, reason: string) => {
       const item = await createItem(cedav, { section });
       await as(cedav, section).post('/api/stock/receive', { date: '2026-12-01', lines: [{ item: item.id, quantity: 5 }] });
@@ -134,6 +145,9 @@ describe('each user has their own stock', () => {
     expect(await release('giveaways', 'Customer promo')).toBe(201);
     expect(await release('office', 'Customer promo')).toBe(400);
     expect(await release('giveaways', 'Office use')).toBe(400);
+    expect(await release('batteries', 'Borrowed')).toBe(201);
+    expect(await release('batteries', 'Office use')).toBe(400);
+    expect(await release('office', 'Borrowed')).toBe(400);
   });
 
   it("won't use an item from the user's other section", async () => {
@@ -187,6 +201,33 @@ describe('each user has their own stock', () => {
     expect(await names()).toEqual(['Cedav Caryl', 'Maria Cruz']);
     await createItem(await createUser({ role: 'admin', name: 'Was an encoder' }));
     expect(await names()).toEqual(['Cedav Caryl', 'Maria Cruz', 'Was an encoder']);
+  });
+
+  it('names stock by its place, and by its keeper when it has none', async () => {
+    const conference = await createUser({ userId: 'cedav', name: 'Conf Keeper' });
+    await createUser({ userId: 'ycaera', name: 'Office Keeper' });
+    const { owners } = (await as(maria).get('/api/owners')).body;
+    const namesOf = (name: string) => owners.find((o: { name: string }) => o.name === name).stockNames;
+    expect(namesOf('Conf Keeper').giveaways).toBe('Giveaways (Conference Room)');
+    expect(namesOf('Office Keeper')).toEqual({ giveaways: 'Giveaways (Office)', office: 'Office Supplies', batteries: 'Service Batteries' });
+    expect(namesOf('Maria Cruz')).toEqual({
+      giveaways: 'Giveaways (Maria Cruz)',
+      office: 'Office Supplies (Maria Cruz)',
+      batteries: 'Service Batteries (Maria Cruz)',
+    });
+
+    const xlsx = await as(admin, 'giveaways', conference)
+      .get('/api/reports/summary?asOf=2026-12-31&format=xlsx')
+      .buffer(true)
+      .parse((res, done) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (chunk: Buffer) => chunks.push(chunk));
+        res.on('end', () => done(null, Buffer.concat(chunks)));
+      });
+    expect(xlsx.headers['content-disposition']).toContain('"Giveaways_Conference_Room_Summary_2026-12-31.xlsx"');
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(xlsx.body);
+    expect(workbook.getWorksheet('Summary')!.getCell('A1').value).toBe('Giveaways (Conference Room) — ending balance as of 2026-12-31');
   });
 
   it('drops the old unique index that kept two users from having the same item', async () => {

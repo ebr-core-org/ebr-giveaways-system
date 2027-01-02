@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useMemo, useState, type ReactNode } from 
 import { setRequestScope } from '../../api/client'
 import { listOwners } from '../../api/endpoints'
 import { useQuery } from '../../hooks/useQuery'
-import { isSection } from '../../utils/sections'
+import { isSection, sectionLabel } from '../../utils/sections'
 import { useAuth } from '../auth/useAuth'
 import { SectionContext, type SectionValue } from './SectionContext'
 import type { Owner, Section } from '../../api/types'
@@ -29,7 +29,7 @@ function save(key: string, value: string) {
 
 const NO_OWNERS: Owner[] = []
 
-// Whose stock the pages show, and which section: Giveaways or Office Supplies. Everyone can open
+// Whose stock the pages show, and which section (utils/sections.ts). Everyone can open
 // anyone's in the sidebar, in the sections that user keeps. Only its owner and the admin can change
 // it (the server enforces it too).
 export default function SectionProvider({ children }: { children: ReactNode }) {
@@ -44,11 +44,11 @@ export default function SectionProvider({ children }: { children: ReactNode }) {
   const [choice, setChoice] = useState(() => (isAdmin ? load(OWNER_KEY) : user._id))
   const picked = owners.find((o) => o._id === choice) ?? (isAdmin ? owners.find((o) => o.role === 'encoder' && o.isActive) : undefined)
   const ownerId = picked?._id ?? user._id
-  const otherOwner = picked && picked._id !== user._id ? picked : null
-  const canEdit = isAdmin || !otherOwner
+  const canEdit = isAdmin || ownerId === user._id
   // The last section picked, if this user keeps it; or else their first.
   const kept = (picked ?? user).sections
   const section: Section = isSection(sectionChoice) && kept.includes(sectionChoice) ? sectionChoice : (kept[0] ?? 'giveaways')
+  const stockName = picked?.stockNames[section] ?? sectionLabel(section)
 
   // A layout effect, so requests the pages send from their own effects already carry it.
   useLayoutEffect(() => {
@@ -64,8 +64,8 @@ export default function SectionProvider({ children }: { children: ReactNode }) {
 
   const reloadOwners = list.reload
   const value = useMemo<SectionValue>(
-    () => ({ section, ownerId, otherOwner, owners, canEdit, setScope, reloadOwners }),
-    [section, ownerId, otherOwner, owners, canEdit, setScope, reloadOwners],
+    () => ({ section, ownerId, stockName, owners, canEdit, setScope, reloadOwners }),
+    [section, ownerId, stockName, owners, canEdit, setScope, reloadOwners],
   )
 
   // Pages wait for the list, so they never open on the wrong stock.

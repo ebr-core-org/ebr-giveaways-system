@@ -3,8 +3,8 @@
 //   npm run set:stock-alert                   (dry run: report only)
 //   npm run set:stock-alert -- --apply        (saves)
 //
-// Without options: alert at 2, for every user, in both sections, archived items included.
-// Options: --alert <number>  --user <username>  --section giveaways|office
+// Without options: alert at 2, for every user, in every section, archived items included.
+// Options: --alert <number>  --user <username>  --section giveaways|office|batteries
 //
 // It replaces alerts that were already set to another number; the dry run lists those, so keep
 // its output if you may want them back. Only the alert changes, never the stock. Not recorded in
@@ -14,7 +14,7 @@ import { parseArgs } from 'node:util';
 import mongoose from 'mongoose';
 import connectDB from '../src/config/db';
 import { mongoDbName } from '../src/config/env';
-import { isSection, SECTION_LABELS } from '../src/config/sections';
+import { isSection, SECTION_LABELS, SECTIONS } from '../src/config/sections';
 import Item from '../src/models/Item';
 import User from '../src/models/User';
 
@@ -30,7 +30,7 @@ async function main() {
   });
   const { section, apply } = values;
   if (!/^\d+$/.test(values.alert)) throw new Error('--alert must be a whole number, 0 or more');
-  if (section !== undefined && !isSection(section)) throw new Error('--section must be giveaways or office');
+  if (section !== undefined && !isSection(section)) throw new Error(`--section must be one of: ${SECTIONS.join(', ')}`);
   const alert = Number(values.alert);
 
   // Connecting normally creates missing collections and indexes. Off, so a dry run writes nothing at all.

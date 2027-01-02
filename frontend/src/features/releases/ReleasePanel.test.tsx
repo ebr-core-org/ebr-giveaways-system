@@ -60,7 +60,7 @@ describe('ReleasePanel', () => {
 
 function renderPanel({ canEdit = true, onChanged = vi.fn() }) {
   render(
-    <SectionContext.Provider value={{ section: 'giveaways', ownerId: 'e1', otherOwner: null, owners: [], canEdit, setScope: vi.fn(), reloadOwners: vi.fn() }}>
+    <SectionContext.Provider value={{ section: 'giveaways', ownerId: 'e1', stockName: 'Giveaways', owners: [], canEdit, setScope: vi.fn(), reloadOwners: vi.fn() }}>
       <MemoryRouter>
         <ReleasePanel id="r1" onClose={vi.fn()} onChanged={onChanged} />
       </MemoryRouter>

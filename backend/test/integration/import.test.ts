@@ -77,7 +77,7 @@ describe('importing a workbook from the Import page', () => {
     expect(await Item.countDocuments({ owner: other._id })).toBe(1);
     const again = await upload(admin, file, { apply: '1' }, 'giveaways', other);
     expect(again.status).toBe(409);
-    expect(again.body.message).toMatch(/Giveaways of Maria Cruz already has items/);
+    expect(again.body.message).toMatch(/Giveaways \(Maria Cruz\) already has items/);
   });
 
   it('imports into the section the admin has open', async () => {

@@ -3,6 +3,7 @@ import HttpError from '../utils/httpError';
 import { record } from '../services/audit.service';
 import { importWorkbook, readWorkbookRows } from '../services/import.service';
 import { scopeOf } from '../middleware/auth';
+import { stockName } from '../config/sections';
 
 // POST /api/import?apply=1 (admin), the workbook file as the request body.
 // Imports into the user's stock and section the admin has open, which must be empty. Without apply=1
@@ -12,7 +13,8 @@ export async function importFile(req: Request, res: Response) {
   const apply = req.query.apply === '1';
 
   const rows = await readWorkbookRows(req.body);
-  const report = await importWorkbook({ rows, scope: scopeOf(req), ownerName: req.owner!.name, apply });
+  const scope = scopeOf(req);
+  const report = await importWorkbook({ rows, scope, stockName: stockName(req.owner!, scope.section), apply });
   if (report.saved) {
     await record(req, {
       action: 'import.workbook',

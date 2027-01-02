@@ -1,13 +1,17 @@
+import type mongoose from 'mongoose';
 import Counter from '../models/Counter';
+import Item from '../models/Item';
 import type { Section } from '../config/sections';
 
-// Running numbers for items (GA-00001 in Giveaways, OS-00001 in Office Supplies) and releases
-// (REL-00001, one series for every section). Each series is shared by all users, so a number never
-// names two items or two releases. Numbers are
+// Running numbers for items (GA-00001 in Giveaways, OS-00001 in Office Supplies, SB-00001 in Service
+// Batteries) and releases (REL-00001, one series for every section). Each series is shared by all
+// users, so a number never names two items or two releases. Numbers are
 // never handed out twice, even if the record is later removed or its save is rolled back.
+// An item moved to another section (scripts/move-section.ts) keeps its number.
 const ITEM_SERIES: Record<Section, { counter: string; prefix: string }> = {
   giveaways: { counter: 'itemId', prefix: 'GA' },
   office: { counter: 'itemId:office', prefix: 'OS' },
+  batteries: { counter: 'itemId:batteries', prefix: 'SB' },
 };
 const RELEASE_SERIES = { counter: 'releaseNo', prefix: 'REL' };
 
@@ -39,4 +43,14 @@ export async function nextIds(series: Series, count = 1, section: Section = 'giv
 export async function nextId(series: Series, section: Section = 'giveaways'): Promise<string> {
   const [id] = await nextIds(series, 1, section);
   return id;
+}
+
+// Starts a section's item numbers at 1 again, for scripts/wipe-section.ts. Only when no item has a
+// number of that series: one moved to another section still does, and would get a double. Returns
+// whether they restarted.
+export async function restartItemNumbers(section: Section, session?: mongoose.ClientSession): Promise<boolean> {
+  const { counter, prefix } = ITEM_SERIES[section];
+  if (await Item.exists({ itemId: new RegExp(`^${prefix}-`) }).session(session ?? null)) return false;
+  await Counter.deleteOne({ _id: counter }, { session });
+  return true;
 }

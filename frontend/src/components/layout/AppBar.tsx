@@ -7,7 +7,6 @@ import logoutIcon from '../../assets/icons/logout.svg'
 import chevronIcon from '../../assets/icons/chevron-down-sm.svg'
 import { useAuth } from '../../features/auth/useAuth'
 import { useSection } from '../../features/section/useSection'
-import { sectionLabel } from '../../utils/sections'
 import ThemeToggle from '../../features/theme/ThemeToggle'
 import { ROLE_LABELS } from '../../utils/roles'
 import { useClickOutside } from '../../hooks/useClickOutside'
@@ -36,7 +35,7 @@ interface AppBarProps {
 
 export default function AppBar({ isNavOpen = false, onMenuClick, onNavigate }: AppBarProps) {
   const { user: currentUser, logout } = useAuth()
-  const { section, otherOwner, canEdit } = useSection()
+  const { stockName, canEdit } = useSection()
   // Only rendered inside <ProtectedRoute>, so someone is logged in.
   const user = currentUser!
   const [isLoggingOut, setIsLoggingOut] = useState(false)
@@ -75,11 +74,8 @@ export default function AppBar({ isNavOpen = false, onMenuClick, onNavigate }: A
         </button>
         <Link to="/" className="app-bar-brand" onClick={onNavigate}>
           <Logo size="sm" />
-          {/* "EBR Giveaways", or "EBR Giveaways · Maria Cruz" in someone else's stock. */}
-          <span>
-            EBR {sectionLabel(section)}
-            {otherOwner && ` · ${otherOwner.name}`}
-          </span>
+          {/* "EBR Giveaways (Conference Room)" */}
+          <span>EBR {stockName}</span>
         </Link>
         {!canEdit && <span className="status-pill status-view-only">View only</span>}
       </div>

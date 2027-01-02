@@ -11,6 +11,7 @@ const Release = require('../../src/models/Release') as typeof import('../../src/
 const Item = require('../../src/models/Item') as typeof import('../../src/models/Item');
 const Transaction = require('../../src/models/Transaction') as typeof import('../../src/models/Transaction');
 const AuditLog = require('../../src/models/AuditLog') as typeof import('../../src/models/AuditLog');
+const { today } = require('../../src/utils/parse') as typeof import('../../src/utils/parse');
 const { dropOldItemIndexes } = require('../../src/services/indexes.service') as typeof import('../../src/services/indexes.service');
 
 beforeAll(() => db.connect(inject('mongoUri')));
@@ -90,6 +91,7 @@ describe('each user has their own stock', () => {
       viewer.post('/api/stock/count', { item: item.id, date: '2026-12-01', countedQuantity: 9 }),
       viewer.delete(`/api/stock/${entry!._id}`),
       viewer.post('/api/releases', { recipient: 'Ana', approvedBy: 'Sir EBR', reason: 'Employee', lines: [{ item: item.id, quantity: 1 }] }),
+      viewer.patch(`/api/releases/${releaseId}`, { recipient: 'x' }),
       viewer.post(`/api/releases/${releaseId}/void`, { note: 'x' }),
     ];
     for (const change of changes) {
@@ -101,6 +103,7 @@ describe('each user has their own stock', () => {
     const own = as(maria, 'giveaways');
     expect((await own.patch(`/api/items/${item.id}`, { notes: 'x' })).status).toBe(404);
     expect((await own.delete(`/api/stock/${entry!._id}`)).status).toBe(404);
+    expect((await own.patch(`/api/releases/${releaseId}`, { recipient: 'x' })).status).toBe(404);
     expect((await own.post(`/api/releases/${releaseId}/void`, { note: 'x' })).status).toBe(404);
     expect((await own.post('/api/stock/receive', { date: '2026-12-01', lines: [{ item: item.id, quantity: 5 }] })).status).toBe(400);
     expect(await everything()).toBe(before);
@@ -161,7 +164,9 @@ describe('each user has their own stock', () => {
   it("lets the admin open anyone's stock, and void there", async () => {
     const item = await createItem(cedav, { section: 'office' });
     await as(cedav, 'office').post('/api/stock/receive', { date: '2026-12-01', source: 'National Book Store', lines: [{ item: item.id, quantity: 20 }] });
-    const filed = await as(cedav, 'office').post('/api/releases', { date: '2026-12-02', recipient: 'Accounting', approvedBy: 'Sir EBR', reason: 'Office use', lines: [{ item: item.id, quantity: 4 }] });
+    // Released today, because the dashboard counts the current month.
+    const day = today().toISOString().slice(0, 10);
+    const filed = await as(cedav, 'office').post('/api/releases', { date: day, recipient: 'Accounting', approvedBy: 'Sir EBR', reason: 'Office use', lines: [{ item: item.id, quantity: 4 }] });
     const url = `/api/releases/${filed.body.release._id}`;
 
     // Only with both the right user and the right section open.
@@ -173,7 +178,7 @@ describe('each user has their own stock', () => {
     const entries = await Transaction.find().lean();
     expect(entries.map((e) => [e.type, String(e.owner), e.section])).toEqual([['IN', cedav.id, 'office'], ['OUT', cedav.id, 'office']]);
     expect((await as(cedav, 'office').get('/api/dashboard')).body).toMatchObject({ itemCount: 1, releasedThisMonth: 4 });
-    expect((await as(cedav, 'office').get('/api/reports/released?from=2026-12-01&to=2026-12-31')).body.rows).toHaveLength(1);
+    expect((await as(cedav, 'office').get(`/api/reports/released?from=${day}&to=${day}`)).body.rows).toHaveLength(1);
 
     const xlsx = await as(admin, 'office', cedav).get('/api/reports/summary?asOf=2026-12-31&format=xlsx');
     expect(xlsx.headers['content-disposition']).toContain('Office_Supplies_Cedav_Caryl_Summary_2026-12-31.xlsx');
